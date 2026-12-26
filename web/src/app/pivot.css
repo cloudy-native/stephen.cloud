@@ -470,7 +470,11 @@ div.rvtask { position: relative; }
   .filters select { flex: 1 1 40%; max-width: none; min-width: 0; }
   /* The track has its own field below; here it only had room for two letters. */
   .crumbs > .ellipsis.muted, .crumbs > .muted:has(+ .ellipsis.muted) { display: none; }
-  .cmdlist .item > .small { flex: none; }
+  /* The title gets the whole width; the key and state go under it. */
+  .cmdlist .keyed .ellipsis { grid-column: 2 / -1; }
+  .cmdlist .keyed :is(.hint, .state) { grid-row: 2; }
+  .cmdlist .keyed .hint { grid-column: 2; }
+  .cmdlist .keyed .state { grid-column: 3 / -1; justify-self: end; }
   .settings section > * { min-width: 0; }
   .inlineform > * { max-width: 100%; }
   ul.plain li > * { min-width: 0; overflow-wrap: anywhere; }

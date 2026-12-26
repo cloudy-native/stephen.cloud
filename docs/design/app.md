@@ -59,6 +59,9 @@ the room for it. **→ Done** (`DoneButton.tsx`) shows on an open task when no c
 On a board card it shows while the mouse or the focus is on the card, and always on a touch screen. Steps under Needs you keep their own answers instead. The title takes what is left. Text that doesn't fit ends in "…" and is whole in its tooltip. In a narrow list, on a phone or
 beside another, the title gets a line of its own, up to two lines long.
 
+The command bar's results (`.cmdlist` in `web/src/app/app.css`) are one grid too: icon, title, key, then status or stage, each result on one line.
+On a phone the key and the status go on a second line, under the title. Commands show their shortcut where those columns are.
+
 ## Button sizes
 
 A button is only a little taller than the text beside it: 29 px beside normal text, 24 px for a small one in a list. The sizes are set once, at
