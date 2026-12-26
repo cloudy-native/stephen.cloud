@@ -3,6 +3,13 @@
 What changed in each version of Pivot, newest first. Published at [pivot.dinsor.org/releases](https://pivot.dinsor.org/releases/).
 New versions are added by [scripts/release.ts](scripts/release.ts) from the "Release notes" section of merged pull requests.
 
+## 1.7.0 (2026-12-26)
+
+- The GitHub use cases in the docs now show which of your tasks wait, and what frees them, beside the steps.
+- The video on the home page shows the app as it looks now, with the drawings of what a task waits for, the GitHub steps and the history.
+- The key to the shapes in History is now at the top, above the sessions.
+- Fix messy search results: every result has the same height, and keys and statuses line up.
+
 ## 1.6.0 (2026-12-26)
 
 - Add a pull request to a task from the + beside its links.
