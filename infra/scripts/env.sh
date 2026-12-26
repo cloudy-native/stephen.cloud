@@ -3,7 +3,7 @@
 # Settings were PIVOT_... before the product was called Stephen. Those names still work: they set the STEPHEN_ one unless
 # it is set in the same place, and the environment wins over the file whichever name each uses.
 settings="REGION DOMAIN STACK DB_SIZE PLAN SIGNUPS"
-# STEPHEN_ACCOUNT came later and has no old name.
+# STEPHEN_ACCOUNT and STEPHEN_MAIL_FROM came later and have no old name.
 old_names=
 # use_old <prefix>: STEPHEN_X takes the value of <prefix>PIVOT_X if it has none.
 use_old() {
@@ -28,7 +28,7 @@ if [ -f "$env_file" ]; then
     key=${BASH_REMATCH[2]} value=${BASH_REMATCH[3]}
     var=$key
     case $key in
-      STEPHEN_REGION | STEPHEN_DOMAIN | STEPHEN_STACK | STEPHEN_DB_SIZE | STEPHEN_PLAN | STEPHEN_SIGNUPS | STEPHEN_ACCOUNT) ;;
+      STEPHEN_REGION | STEPHEN_DOMAIN | STEPHEN_STACK | STEPHEN_DB_SIZE | STEPHEN_PLAN | STEPHEN_SIGNUPS | STEPHEN_ACCOUNT | STEPHEN_MAIL_FROM) ;;
       # Kept aside until the whole file is read: a new name further down wins.
       PIVOT_REGION | PIVOT_DOMAIN | PIVOT_STACK | PIVOT_DB_SIZE | PIVOT_PLAN | PIVOT_SIGNUPS) var=file_$key ;;
       # app.sh says what became of these.
@@ -41,7 +41,7 @@ if [ -f "$env_file" ]; then
         ;;
       # So is a misspelled one: STEPHN_DB_SIZE=nano would leave the database large without a word.
       STEPHEN_* | PIVOT_* | *_DOMAIN | *_STACK | *_DB_SIZE | *_PLAN | *_SIGNUPS)
-        echo "infra/.env: $key is not a setting. The settings are STEPHEN_REGION, STEPHEN_DOMAIN, STEPHEN_DB_SIZE, STEPHEN_PLAN, STEPHEN_SIGNUPS, STEPHEN_STACK and STEPHEN_ACCOUNT." >&2
+        echo "infra/.env: $key is not a setting. The settings are STEPHEN_REGION, STEPHEN_DOMAIN, STEPHEN_DB_SIZE, STEPHEN_PLAN, STEPHEN_SIGNUPS, STEPHEN_STACK, STEPHEN_ACCOUNT and STEPHEN_MAIL_FROM." >&2
         exit 1
         ;;
     esac

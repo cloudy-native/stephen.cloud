@@ -37,7 +37,7 @@ starts from a signed-in person. `/config.json` carries the setting too, but only
 accounts are closed.
 
 `bun run ops invite <email>` makes an account either way, with AWS credentials (`AdminCreateUser`). Cognito mails a
-temporary password, and the first sign-in asks for a new one. The address counts as verified, because the password was sent
+temporary password ([from which address](hosted.md#mail)), and the first sign-in asks for a new one. The address counts as verified, because the password was sent
 there, so an invited person can also take over a [released](../../README.md#commands) workspace.
 
 Closing changes nothing for accounts that exist, workspaces included. An account that signed up while it was open and hasn't

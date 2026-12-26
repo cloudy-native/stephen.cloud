@@ -117,6 +117,17 @@ if [ "$plan" = free ]; then
   fi
 fi
 
+# Mail through SES reaches nobody new while the account is in SES's sandbox, and nobody at all from an unverified domain.
+from=$(lower "${STEPHEN_MAIL_FROM:-none}")
+if [ "$from" != none ]; then
+  verified=$(aws sesv2 get-email-identity --region "$region" --email-identity "${from#*@}" --query VerifiedForSendingStatus --output text)
+  production=$(aws sesv2 get-account --region "$region" --query ProductionAccessEnabled --output text)
+  if [ "$verified" != True ] || [ "$production" != True ]; then
+    echo "SES can't send from $from to everyone yet (domain verified: $verified, out of the sandbox: $production). Until it can, leave STEPHEN_MAIL_FROM out and Cognito sends the mail itself." >&2
+    exit 1
+  fi
+fi
+
 # Changing either of these by accident does harm that deploying again doesn't undo, so ask.
 if [ -n "$live" ]; then
   live_host=$(aws cloudformation describe-stacks --region "$region" --stack-name "$stack" \
