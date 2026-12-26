@@ -36,7 +36,12 @@ interface Cmd {
   id: string;
   group: "Tasks" | "Projects" | "This task" | "This project" | "Actions" | "Navigate";
   label: string;
+  /** What to press, or a key like TIDE-3. */
   hint?: string;
+  /** Status or stage: a column of its own, after the key. */
+  state?: string;
+  /** Found by, but not shown. */
+  also?: string;
   icon?: () => unknown;
   run: () => void;
   score: number;
@@ -66,7 +71,7 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
     const push = (c: Omit<Cmd, "score"> & { score?: number }) => {
       if (c.score !== undefined) return out.push(c as Cmd);
       if (!words.length) return out.push({ ...c, score: 1 });
-      const hay = `${c.label} ${c.hint ?? ""} ${c.group}`.toLowerCase();
+      const hay = `${c.label} ${c.also ?? ""} ${c.hint ?? ""} ${c.state ?? ""} ${c.group}`.toLowerCase();
       if (words.every((w) => hay.includes(w))) out.push({ ...c, score: 10 - hay.indexOf(words[0]) / 50 });
     };
 
@@ -113,7 +118,7 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
     push({ id: "side", group: "Navigate", label: "Open or close the sidebar", hint: "[", run: () => setNavOpen(!navOpen()) });
     if (props.hasAuth) push({ id: "sec", group: "Navigate", label: "Security settings", run: () => go({ view: "security" }) });
     for (const p of projects())
-      push({ id: `p-${p.id}`, group: "Projects", label: p.name, hint: `${p.short} · ${p.key} · ${STAGE_LABEL[p.stage]}`, run: () => openProject(p.id) });
+      push({ id: `p-${p.id}`, group: "Projects", label: p.name, also: p.short, hint: p.key, state: STAGE_LABEL[p.stage], run: () => openProject(p.id) });
 
     if (words.length) {
       const keyish = /^[a-z]+-\d+$/i.test(query);
@@ -130,7 +135,8 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
             id: `i-${i.id}`,
             group: "Tasks",
             label: i.summary,
-            hint: `${i.key}${was ? ` (was ${was})` : ""} · ${STATUS_LABEL[i.status]}`,
+            hint: `${i.key}${was ? ` (was ${was})` : ""}`,
+            state: STATUS_LABEL[i.status],
             icon: () => <TypeIcon type={i.type} />,
             run: () => openIssue(i.id),
             score: exact ? 100 : 8,
@@ -201,11 +207,13 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
                 <Show when={idx() === 0 || items()[idx() - 1]?.group !== c.group}>
                   <div class="grp">{c.group}</div>
                 </Show>
-                <div class="item">
+                <div class={["item", { keyed: !!c.state }]}>
                   <span class="ico">{c.icon?.() as never}</span>
-                  <span class="ellipsis">{c.label}</span>
-                  <span class="spacer" />
-                  <span class="muted small">{c.hint}</span>
+                  <span class="ellipsis" title={c.label}>{c.label}</span>
+                  <span class="hint muted small">{c.hint}</span>
+                  <Show when={c.state}>
+                    <span class="state muted small">{c.state}</span>
+                  </Show>
                 </div>
               </li>
             )}
