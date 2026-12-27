@@ -97,3 +97,10 @@ test("reader filters intersect, include no milestone and clear without changing 
   expect(filterShared(tasks, "", "", "m")).toEqual([tasks[1]]);
   expect(filterShared(tasks, "", "", "")).toHaveLength(4);
 });
+
+test("explicit grouping keeps finished and unassigned readers' tasks in their groups", () => {
+  const p = project([{ ...task("1", "done", "b"), milestoneId: "m" }, task("2", "later")]);
+  p.milestones.push({ id: "m", name: "Launch", state: "done", due: null });
+  expect(sharedGroups(p, "milestone").map((g) => [g.name, g.tasks[0].id])).toEqual([["Launch", "1"], ["No milestone", "2"]]);
+  expect(sharedGroups(p, "track").map((g) => g.name)).toEqual(["B", "No track"]);
+});

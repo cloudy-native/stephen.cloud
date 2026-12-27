@@ -76,7 +76,8 @@ function SharedView(props: { data: SharedProject }) {
   const [milestone, setMilestone] = createSignal("");
   const filtered = () => status() || priority() || milestone();
   const tasks = createMemo(() => filterShared(props.data.tasks, status(), priority(), milestone()));
-  const groups = createMemo(() => sharedGroups({ ...props.data, tasks: tasks() }));
+  const [by, setBy] = createSignal("default");
+  const groups = createMemo(() => sharedGroups({ ...props.data, tasks: tasks() }, by()));
   const milestones = () => props.data.milestones.filter((m) => m.state === "open");
   return (
     <>
@@ -112,12 +113,19 @@ function SharedView(props: { data: SharedProject }) {
             <For each={props.data.milestones}>{(m) => <option value={m.id}>{m.name}</option>}</For>
           </select>
         </label>
+        <label>Group by
+          <select value={by()} onChange={(e) => setBy(e.currentTarget.value)}>
+            <option value="default">Open work first</option>
+            <option value="track">Track</option>
+            <option value="milestone">Milestone</option>
+          </select>
+        </label>
         <Show when={filtered()}>
           <button class="btn" onClick={() => { setStatus(""); setPriority(""); setMilestone(""); }}>Clear filters</button>
         </Show>
         <span class="muted small" role="status">{tasks().length} of {props.data.tasks.length}</span>
       </div>
-      <For each={groups()} keyed={(g) => g.id} fallback={<p class="muted">{filtered() ? "No matching tasks." : "No tasks yet."}</p>}>
+      <For each={groups()} keyed={(g) => by() + g.id} fallback={<p class="muted">{filtered() ? "No matching tasks." : "No tasks yet."}</p>}>
         {(g) => (
           <details class="box" open={!!filtered() || !g().folded}>
             <summary>
