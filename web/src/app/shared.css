@@ -41,3 +41,4 @@
 .readerFilters label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); min-width: 0; flex: 1 1 130px; }
 .readerFilters select { width: 100%; min-width: 0; min-height: 38px; font-size: 16px; }
 .readerFilters > span { align-self: center; }
+.readerBlock { text-align: left; overflow-wrap: anywhere; white-space: normal; }

@@ -128,6 +128,8 @@ Filter shared tasks by status, priority and milestone together. Choose **Clear f
 
 Open a task in the read-only drawer to see its details and history. History shows when public fields changed, including status and priority changes. It omits names and earlier text.
 
+Select a task under **Blocked by** to read it even if your filters hide it. **Back** returns to the previous task.
+
 Read through descriptions, evidence and links before you share: whatever is written there is shown as it is. Whoever has the
 link can pass it on, so make one for each person, and you can remove one without the others. A project can have 20.
 Search engines are asked not to list the page.
