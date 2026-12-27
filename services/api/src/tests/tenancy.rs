@@ -203,6 +203,13 @@ async fn attack() -> Option<Attack> {
         tx.exec(sql, &[("m", db::p(m))]).await.unwrap();
     }
     tx.commit().await.unwrap();
+    let share = make(
+        &a,
+        "POST",
+        format!("/api/projects/{p}/shares"),
+        json!({ "name": m }),
+    )
+    .await;
     let (_, d) = a
         .call("GET", &format!("/api/issues/{i}/detail"), None)
         .await;
@@ -231,6 +238,7 @@ async fn attack() -> Option<Attack> {
         ("ref", r),
         ("build", build),
         ("job", job),
+        ("share", id(&share)),
         ("token", id(&ta)),
         ("member", sna["me"].as_str().unwrap().to_owned()),
         ("session", sa.clone().unwrap()),
@@ -264,6 +272,7 @@ fn id_routes() -> std::collections::BTreeSet<String> {
         include_str!("../routes.rs"),
         include_str!("../import.rs"),
         include_str!("../oauth.rs"),
+        include_str!("../shares.rs"),
     ]
     .iter()
     .flat_map(|s| s.split('"'))
@@ -481,6 +490,13 @@ async fn rest_gives_nothing_across_workspaces() {
         vec![],
         Some(json!({ "items": [{ "issueId": id("issue") }] })),
     ));
+    calls.push((
+        "POST",
+        "/api/projects/{id}/shares",
+        vec![id("project")],
+        Some(json!({ "name": "x" })),
+    ));
+    calls.push(("DELETE", "/api/shares/{id}", vec![id("share")], None));
     // Pointing B's own rows at A's.
     for (field, k) in [
         ("projectId", "project"),
@@ -511,6 +527,12 @@ async fn rest_gives_nothing_across_workspaces() {
         (
             "GET",
             "/api/projects/{id}/sessions",
+            vec![id("project")],
+            None,
+        ),
+        (
+            "GET",
+            "/api/projects/{id}/shares",
             vec![id("project")],
             None,
         ),

@@ -7,7 +7,8 @@
 | The web app | Cognito ID token | API Gateway | `/api` |
 | An agent with a token | `pvt_…`, made in Settings | the API Lambda | `/mcp` |
 | An app that signs in, such as claude.ai | `pvto_…`, from OAuth | the API Lambda | `/mcp` |
-| A tab opening the WebSocket | one-time ticket | the connect Lambda | live updates |
+| A tab opening the WebSocket, a viewer's too | one-time ticket | the connect Lambda | live updates |
+| Someone with a [share link](sharing.md) | `pvs_…`, from the link | the API Lambda | `GET /api/shared/…`: one project |
 | GitHub, with news | a signature made with the webhook secret | the API Lambda | `/hooks/github` |
 
 Stephen is its own OAuth 2.1 server for `/mcp` (`services/api/src/oauth.rs`), because Cognito has no dynamic client

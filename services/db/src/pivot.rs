@@ -29,6 +29,7 @@ mod places;
 mod projects;
 mod releases;
 mod sessions;
+mod shares;
 mod tasks;
 mod tokens;
 
@@ -41,6 +42,7 @@ pub use places::*;
 pub use projects::*;
 pub(crate) use releases::*;
 pub use sessions::*;
+pub use shares::*;
 pub use tasks::*;
 pub use tokens::*;
 

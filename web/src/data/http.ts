@@ -16,6 +16,7 @@ import type {
   Project,
   Ref,
   Session,
+  ShareLink,
   Snapshot,
   Token,
   Track,
@@ -25,7 +26,7 @@ import type {
 export interface HttpOptions {
   /** Base URL; "" means same origin (CloudFront proxies /api/*). */
   base?: string;
-  /** Cognito ID token for the Authorization header. */
+  /** For the Authorization header: a Cognito ID token, or a share link's. */
   token: () => Promise<string>;
   /** Called with true while Aurora resumes from auto-pause, false after. */
   onWaking?: (waking: boolean) => void;
@@ -71,7 +72,7 @@ export function createApiCaller(opts: HttpOptions): ApiCall {
         }
         if (res.status === 204) return undefined as T;
         const json = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(json.message ?? json.error ?? `HTTP ${res.status}`);
+        if (!res.ok) throw Object.assign(new Error(json.message ?? json.error ?? `HTTP ${res.status}`), { status: res.status });
         return json as T;
       }
     } finally {
@@ -123,6 +124,11 @@ export function createHttpRepository(opts: HttpOptions): Repository {
       list: () => call<Token[]>("GET", "/tokens"),
       create: (name, scope) => call<Token>("POST", "/tokens", { name, scope }),
       revoke: (id) => call<void>("DELETE", `/tokens/${id}`),
+    },
+    shares: {
+      list: (project) => call<ShareLink[]>("GET", `/projects/${project}/shares`),
+      create: (project, link) => call<ShareLink>("POST", `/projects/${project}/shares`, link),
+      remove: (id) => call<void>("DELETE", `/shares/${id}`),
     },
     push: {
       key: () => call<{ key: string | null }>("GET", "/push"),

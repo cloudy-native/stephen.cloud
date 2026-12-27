@@ -193,6 +193,11 @@ takes over only if you say so. The claim ends when the session wraps up, or afte
 
 What an agent shows to get into your Stephen, made in Settings. Agents that can open a browser, such as claude.ai, sign in instead.
 
+### Share link
+
+An address that lets anyone who has it read one project, without an account and without changing anything. You make it on the
+[Project tab](tasks.md#share-a-project), and it works until its date or until you remove it.
+
 ## Your day
 
 ### Today

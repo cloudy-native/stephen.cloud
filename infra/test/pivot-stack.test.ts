@@ -211,6 +211,9 @@ describe("PivotStack", () => {
     for (const r of ["GET /.well-known/{proxy+}", "POST /oauth/register", "POST /oauth/token", "POST /hooks/{proxy+}"]) {
       t.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: r, AuthorizationType: "NONE" });
     }
+    // A share link reads without a sign-in; anything but GET under its path still needs one.
+    const shared = Object.values(t.findResources("AWS::ApiGatewayV2::Route")).filter((r) => r.Properties.RouteKey.includes("/api/shared"));
+    assert.deepEqual(shared.map((r) => [r.Properties.RouteKey, r.Properties.AuthorizationType]), [["GET /api/shared/{proxy+}", "NONE"]]);
     t.hasResourceProperties("AWS::ApiGatewayV2::Authorizer", { AuthorizerType: "JWT" });
     t.hasResourceProperties("AWS::ApiGatewayV2::Stage", {
       DefaultRouteSettings: { ThrottlingRateLimit: 100, ThrottlingBurstLimit: 200 },

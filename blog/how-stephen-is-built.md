@@ -44,8 +44,8 @@ Removing a risk beats writing a policy about it. These are the choices that matt
 it through AWS's Data API, which needs both an AWS permission and the database secret. Storage is encrypted.
 
 **Requests are checked before they reach your data.** API Gateway verifies the Cognito sign-in on every request the app
-makes. A few addresses can't work that way, and the program checks those itself: agents send an access token, and GitHub
-signs its messages. What's left open to anyone is the app's own files, a health check and the steps an agent's app
+makes. A few addresses can't work that way, and the program checks those itself: agents send an access token, a share link
+carries its own, and GitHub signs its messages. What's left open to anyone is the app's own files, a health check and the steps an agent's app
 takes to ask for access, which give nothing away until you press Allow.
 
 **Agents get their own access.** A token you make in Settings is random and shown once, and only its SHA-256 hash is stored.
@@ -57,6 +57,10 @@ and is replaced on each renewal.
 Either kind can be read-only or read and write. A read-only token is refused before any tool that writes gets to run. Revoke
 a token and its next request fails. Tokens don't work on the web app's API, and no MCP tool can create one, so an agent can't
 give itself more access.
+
+**A share link opens one project, to read.** You can make a link that shows a project to anyone who has it, without an account.
+It is random and shown once, only its hash is stored, and nothing can be changed through it. It ends on its date or when you
+remove it. Agents can't make one.
 
 <img src="../docs/images/tokens.webp" alt="Settings: three connected agents, one of them read-only, each with a Revoke button">
 
@@ -130,7 +134,7 @@ Postgres on every pull request.
 
 ## What this doesn't cover
 
-- **Some code has to work across workspaces.** Looking up a sign-in or token, creating a workspace, migrations, backups and
+- **Some code has to work across workspaces.** Looking up a sign-in, token or share link, creating a workspace, migrations, backups and
   handing a restored workspace back to its owner all run as the database owner, which row-level security doesn't limit. The
   API holds that access and gives it up at the start of each workspace transaction. The list is short, and
   [a test](../services/db/tests/tenancy.rs) fails if it grows.
