@@ -95,3 +95,11 @@ export function describeChange(event: SharedChange) {
   });
   return [event.action[0]!.toUpperCase() + event.action.slice(1), fields.join(", ")].join(" · ");
 }
+
+export function filterShared(tasks: SharedTask[], status: string, priority: string, milestone: string) {
+  return tasks.filter((t) =>
+    (!status || t.status === status) &&
+    (!priority || t.priority === priority) &&
+    (!milestone || (t.milestoneId ?? "none") === milestone)
+  );
+}

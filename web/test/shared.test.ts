@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { describeChange, sharedGroups, watchShared } from "../src/data/shared";
+import { filterShared, describeChange, sharedGroups, watchShared } from "../src/data/shared";
 import type { SharedProject, SharedTask } from "../src/data/types";
 
 const task = (id: string, status: SharedTask["status"], trackId: string | null = null, updatedAt = "2026-01-01") => ({ id, status, trackId, updatedAt }) as SharedTask;
@@ -88,4 +88,12 @@ test("history describes public changes in reader language", () => {
   expect(describeChange({ at: "", action: "changed", fields: [
     { name: "status", value: "needs_you" }, { name: "doneWhen", value: null },
   ] })).toBe("Changed · Waiting, done-when checks");
+});
+
+test("reader filters intersect, include no milestone and clear without changing the project", () => {
+  const a = { ...task("a", "needs_you"), priority: "high", milestoneId: null } as SharedTask;
+  const tasks = [a, { ...a, milestoneId: "m" }, { ...a, priority: "low" as const }, { ...a, status: "done" as const }];
+  expect(filterShared(tasks, "needs_you", "high", "none")).toEqual([a]);
+  expect(filterShared(tasks, "", "", "m")).toEqual([tasks[1]]);
+  expect(filterShared(tasks, "", "", "")).toHaveLength(4);
 });
