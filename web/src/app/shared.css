@@ -1,0 +1,35 @@
+/* The page behind a share link (Shared.tsx). The document scrolls; nothing in it does. */
+.shared {
+  max-width: 900px; margin: 0 auto; display: grid; gap: 16px; align-content: start;
+  padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.shared > * { min-width: 0; }
+.shared > header { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.shared h1 { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
+.shared > p { margin: 0; }
+.shared a { color: light-dark(var(--accent), #91a7ff); overflow-wrap: anywhere; }
+.shared footer { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.shared .sharednote { padding: 25vh 0; text-align: center; }
+.shared summary { cursor: pointer; }
+.shared .box > summary h2 { display: inline; }
+.shared details.box { display: block; }
+.sharedlist { list-style: none; margin: 8px 0 0; padding: 0; }
+.sharedlist > li { border-top: 1px solid var(--line); }
+/* The same widths in every row, so that keys and states line up. */
+.sharedlist summary { display: grid; grid-template-columns: 18px 84px minmax(0, 1fr) 88px; align-items: center; gap: 8px; padding: 7px 0; list-style: none; }
+.sharedlist summary::-webkit-details-marker { display: none; }
+.sharedlist summary:hover { background: var(--hover); }
+.sharedlist .key { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.sharedlist .summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sharedlist details[open] .summary { white-space: normal; overflow-wrap: anywhere; }
+.sharedlist .lozenge { justify-self: end; }
+.sharedtask { padding: 2px 0 14px 26px; display: grid; gap: 8px; }
+.sharedtask > * { min-width: 0; }
+.sharedtask h3 { margin: 4px 0 0; }
+.sharedtask > ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.sharedtask .md .md, .sharedtask li .md { padding-left: 18px; }
+@media (max-width: 600px) {
+  .sharedlist summary { grid-template-columns: 18px minmax(0, 1fr) auto; min-height: 44px; row-gap: 0; }
+  .sharedlist .summary { grid-area: 2 / 2 / auto / -1; white-space: normal; }
+  .sharedtask { padding-left: 0; }
+}

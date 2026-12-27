@@ -18,8 +18,9 @@ export interface ApiProps {
 
 /**
  * One HTTP API to one Rust Lambda (modular monolith); routing happens in the
- * app. `GET /api/health` is public; everything else under `/api` needs a
- * Cognito ID token (see `protect`, called once the user pool exists).
+ * app. `GET /api/health` is public and `GET /api/shared/*` takes a share link's
+ * token; everything else under `/api` needs a Cognito ID token (see
+ * `protect`, called once the user pool exists).
  */
 export class Api extends Construct {
   readonly httpApi: HttpApi;
@@ -76,6 +77,8 @@ export class Api extends Construct {
     }
     // GitHub's webhooks: the Lambda checks their signature.
     this.httpApi.addRoutes({ path: "/hooks/{proxy+}", methods: [HttpMethod.POST], integration: this.integration });
+    // Share links: the Lambda checks the link's token. GET alone, so API Gateway itself refuses a write.
+    this.httpApi.addRoutes({ path: "/api/shared/{proxy+}", methods: [HttpMethod.GET], integration: this.integration });
     const stage = this.httpApi.defaultStage!.node.defaultChild as CfnStage;
     stage.defaultRouteSettings = {
       throttlingRateLimit: cfg.apiThrottle.rateLimit,

@@ -108,6 +108,7 @@ Each has a page of its own, in [`design/`](design):
 | [The app](design/app.md) | Addresses, saving a change, rendering Markdown, the logo |
 | [Agents](design/agents.md) | A tool call, sessions, what passes between sessions and to you |
 | [Accounts](design/accounts.md) | Sign-in, tokens, workspaces, limits |
+| [Share links](design/sharing.md) | One project, read-only, without an account: what a link shows and how it ends |
 | [The hosted app](design/hosted.md) | The stack strangers sign up to, beside your own; its settings and releases |
 | [Milestones](design/milestones.md) | Which one is current, what closing does, releases that close one |
 | [Live updates and notifications](design/live-updates.md) | How open tabs and devices hear about a change |

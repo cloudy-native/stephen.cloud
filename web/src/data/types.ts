@@ -419,6 +419,34 @@ export interface Token {
   token?: string;
 }
 
+/** A link that lets anyone who has it read one project. */
+export interface ShareLink {
+  id: string;
+  projectId: string;
+  /** Who it is for. */
+  name: string;
+  createdAt: string;
+  /** Null: works until it is removed. */
+  expiresAt: string | null;
+  /** Only in the response that created it. */
+  token?: string;
+}
+
+/** What a share link shows: `shared_project` in services/db/src/pivot/shares.rs decides. */
+export interface SharedTask
+  extends Pick<Issue, "id" | "key" | "type" | "summary" | "description" | "status" | "priority" | "trackId" | "milestoneId" | "doneWhen" | "resolution" | "labels" | "updatedAt"> {
+  /** Keys of the unfinished tasks it waits for. */
+  blockedBy: string[];
+  links: Pick<Ref, "url" | "title">[];
+}
+export interface SharedProject {
+  project: Pick<Project, "key" | "short" | "color" | "name" | "stage">;
+  tracks: Pick<Track, "id" | "name">[];
+  milestones: Pick<Milestone, "id" | "name" | "due" | "state">[];
+  tasks: SharedTask[];
+  version: number | null;
+}
+
 /** One entry in the history: what changed, when, and who did it. */
 export interface Change {
   id: string;
@@ -428,7 +456,7 @@ export interface Change {
   via: "app" | "agent" | "import" | "system" | "github";
   agent: string;
   sessionId: string | null;
-  kind: "project" | "task" | "track" | "milestone" | "place" | "artifact" | "note" | "log" | "link" | "block" | "build" | "token" | "import";
+  kind: "project" | "task" | "track" | "milestone" | "place" | "artifact" | "note" | "log" | "link" | "block" | "build" | "token" | "share" | "import";
   action: "created" | "changed" | "deleted" | "restored" | "merged" | "revoked" | "imported";
   projectId: string | null;
   fromProjectId: string | null;

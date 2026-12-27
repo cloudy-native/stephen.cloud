@@ -65,6 +65,8 @@ impl Store for Table {
             .table_name(&self.name)
             .key("pk", A::S(pk.into()))
             .key("sk", A::S(sk.into()))
+            // A share link that was just removed must not look open.
+            .consistent_read(true)
             .send()
             .await
             .map_err(|e| err("get", e))?;
@@ -173,6 +175,20 @@ impl Sockets for Gateway {
             Ok(_) => Ok(true),
             Err(e) if e.as_service_error().is_some_and(|e| e.is_gone_exception()) => Ok(false),
             Err(e) => Err(err("send", e)),
+        }
+    }
+
+    async fn close(&self, connection: &str) -> Result<()> {
+        let r = self
+            .0
+            .delete_connection()
+            .connection_id(connection)
+            .send()
+            .await;
+        match r {
+            Ok(_) => Ok(()),
+            Err(e) if e.as_service_error().is_some_and(|e| e.is_gone_exception()) => Ok(()),
+            Err(e) => Err(err("close", e)),
         }
     }
 }

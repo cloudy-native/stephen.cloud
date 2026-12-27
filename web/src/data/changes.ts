@@ -17,6 +17,7 @@ const NOUN: Record<Change["kind"], string> = {
   block: "",
   build: "",
   token: "the agent token",
+  share: "the share link",
   import: "",
 };
 const FIELD: Record<string, string> = {

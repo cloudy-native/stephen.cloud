@@ -24,6 +24,7 @@ import type {
   ProjectPatch,
   Ref,
   Session,
+  ShareLink,
   Snapshot,
   Token,
   Track,
@@ -114,6 +115,12 @@ export interface Repository {
     list(): Promise<Token[]>;
     create(name: string, scope: Token["scope"]): Promise<Token>;
     revoke(id: string): Promise<void>;
+  } | null;
+  /** Links that let anyone read a project; null offline. Without `days` a link works until it is removed. */
+  shares: {
+    list(projectId: string): Promise<ShareLink[]>;
+    create(projectId: string, link: { name: string; days?: number }): Promise<ShareLink>;
+    remove(id: string): Promise<void>;
   } | null;
   /** Null offline: there is no server to send them. */
   push: PushApi | null;

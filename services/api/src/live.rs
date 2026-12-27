@@ -55,7 +55,7 @@ async fn version(State(app): State<App>, ws: Workspace) -> ApiResult<Json<Value>
     Ok(Json(json!({ "version": v })))
 }
 
-fn failed(e: ::live::Error) -> ApiError {
+pub(crate) fn failed(e: ::live::Error) -> ApiError {
     ApiError(Error::Other(format!("live updates: {e}")))
 }
 

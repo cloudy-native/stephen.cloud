@@ -24,6 +24,13 @@ const FAKE_TOKENS = `{
   revoke: async () => {},
 }`;
 
+/** Or anywhere for a share link to lead. */
+const FAKE_SHARES = `{
+  list: async (projectId) => [{ id: "sh1", projectId, name: "Anna, beta tester", createdAt: "2026-12-20T08:00:00Z", expiresAt: "2027-01-19T08:00:00Z" }],
+  create: async (projectId, { name }) => ({ id: "sh2", projectId, name, token: "pvs_example0000000000000000", createdAt: new Date().toISOString(), expiresAt: null }),
+  remove: async () => {},
+}`;
+
 /** Nor does it keep a history: an example day and a half, for the "history" shot (Change in src/data/types.ts). */
 const FAKE_HISTORY = `{
   list: async (q) => {
@@ -144,6 +151,7 @@ const FAKE_BUILDS = `JSON.parse(localStorage.getItem("example.builds") ?? "[]")`
 const STUBS = {
   "**/src/data/idb.ts*": [
     ["tokens: null", `tokens: ${FAKE_TOKENS}`],
+    ["shares: null", `shares: ${FAKE_SHARES}`],
     ["history: null", `history: ${FAKE_HISTORY}`],
     ["push: null", `push: ${FAKE_PUSH}`],
     ["github: null", `github: ${FAKE_GITHUB}`],

@@ -166,7 +166,8 @@ Stephen is multitenant. Every account gets a workspace of its own on its first c
 - **Postgres enforces it.** Every tenant table has row-level security on its workspace. Requests and import jobs run as the role `pivot_app`, with the workspace set for one transaction; with none set, they see nothing.
 - **The history can only grow.** The `changes` table has the same policy, and `pivot_app` may add and read rows but not change or delete them.
 - **References can't cross.** Every foreign key between tenant tables includes `workspace_id`.
-- **The owner role, which bypasses those policies, is used in a short list of places**: finding the workspace for a sign-in, token or OAuth code, creating or [releasing](#commands) one, migrations, backups and the demo reset (off unless `ALLOW_DEMO_RESET` is set). A test fails if that list grows.
+- **The owner role, which bypasses those policies, is used in a short list of places**: finding the workspace for a sign-in, token, OAuth code or share link, creating or [releasing](#commands) one, migrations, backups and the demo reset (off unless `ALLOW_DEMO_RESET` is set). A test fails if that list grows.
+- **A share link opens one project, to read.** Its token (`pvs_…`, stored as a SHA-256) picks the workspace and the project, works only on `GET /api/shared/…`, and ends when the owner removes it or its date passes ([how](docs/design/sharing.md)).
 - **Jira tokens and GitHub keys** are sealed with the workspace id, so one copied to another workspace doesn't open. Each workspace has a GitHub App of its own, and a webhook has to be signed with that app's secret. Import queue messages name a workspace and a job, and a job only runs in its own.
 
 `services/db/tests/tenancy.rs` checks the live schema and every table, so a new table without a policy fails the build. `services/api/src/tests/tenancy.rs` has one workspace attack another through every REST route that takes an id and every MCP tool.

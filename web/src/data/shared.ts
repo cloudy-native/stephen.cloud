@@ -1,0 +1,79 @@
+import { type ApiCall, createApiCaller } from "./http";
+import { startLive } from "./live";
+import { retrying } from "./retry";
+import type { SharedProject, SharedTask } from "./types";
+
+/** The project behind a share link (services/api/src/shares.rs): reading it, following it, and laying it out. */
+
+const missing = (e: unknown) => (e as { status?: number })?.status === 404;
+
+export interface Watcher {
+  show(p: SharedProject): void;
+  /** The link was removed, has ended, or never was one. */
+  gone(): void;
+  /** Nothing to show, and the server doesn't answer. */
+  failed(e: unknown): void;
+  waking(on: boolean): void;
+}
+
+/** Load the project and keep it current until the link stops working. */
+export function watchShared(token: string, w: Watcher, call: ApiCall = createApiCaller({ token: async () => token, onWaking: w.waking })): () => void {
+  let have: number | null | undefined;
+  let turn = 0;
+  let stopped = false;
+  let stopLive = () => {};
+  const stop = () => {
+    stopped = true;
+    stopLive();
+  };
+  const end = () => {
+    if (stopped) return;
+    stop();
+    w.gone();
+  };
+  const read = <T>(path: string): Promise<T> =>
+    call<T>("GET", `/shared/${path}`).catch((e) => {
+      if (missing(e)) end();
+      throw e;
+    });
+  const load = () => {
+    const mine = ++turn;
+    const wanted = () => !stopped && mine === turn;
+    return retrying(() => (wanted() ? read<SharedProject>("project") : Promise.reject(new Error("Not needed"))), wanted).then(
+      (p) => {
+        if (!wanted()) return;
+        have = p.version;
+        w.show(p);
+      },
+      (e) => void (wanted() && have === undefined && w.failed(e)),
+    );
+  };
+  void load().then(() => {
+    if (stopped || have === undefined) return;
+    stopLive = startLive({
+      // A link may only GET, also for its ticket.
+      call: <T>(method: string) => read<T>(method === "POST" ? "ticket" : "version"),
+      onVersion: (v) => void (v !== have && load()),
+    });
+  });
+  return stop;
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  tasks: SharedTask[];
+  /** Out of the way until asked for. */
+  folded: boolean;
+}
+
+/** Open work by track, in order; then Later, Done (newest first) and Dropped. */
+export function sharedGroups(p: SharedProject): Group[] {
+  const now = p.tasks.filter((t) => !["later", "done", "dropped"].includes(t.status));
+  const tracks = p.tracks.map((k) => ({ id: k.id, name: k.name, tasks: now.filter((t) => t.trackId === k.id), folded: false })).filter((g) => g.tasks.length);
+  const rest = { id: "", name: tracks.length ? "No track" : "Tasks", tasks: now.filter((t) => !tracks.some((g) => g.id === t.trackId)), folded: false };
+  const by = (status: string, name: string) => ({ id: status, name, tasks: p.tasks.filter((t) => t.status === status), folded: true });
+  const done = by("done", "Done");
+  done.tasks.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return [...tracks, rest, by("later", "Later"), done, by("dropped", "Dropped")].filter((g) => g.tasks.length);
+}

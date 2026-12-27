@@ -12,6 +12,7 @@ import { anyGate, GateKey, GateMark } from "./Gates";
 import { badgeError, BadgeEditor, Icon, PriorityIcon, ProjBadge, relDay, relTime, StagePill, StatusPill, TypeIcon } from "./bits";
 import { Changes } from "./Changes";
 import { ExportButtons } from "./Export";
+import { Shares } from "./Shares";
 import {
   createArtifact,
   createIssue,
@@ -842,6 +843,8 @@ function About(props: { project: Project }) {
           </ul>
         </Show>
       </section>
+
+      <Shares project={p()} />
 
       <section class="box">
         <h2>Export</h2>

@@ -92,6 +92,7 @@ async fn fill(db: &Db, ctx: repo::Ctx) {
         "INSERT INTO builds (issue_id, repo, workflow, kind, target) SELECT id, 'o/r', 'ci.yml', 'ref', 'main' FROM issues LIMIT 1",
         "INSERT INTO github_alerts (repo, kind, number, what, state, url, issue_id)
            SELECT 'o/r', 'secret', 1, '1', 'open', 'https://github.com/o/r', id FROM issues LIMIT 1",
+        "INSERT INTO share_links (project_id, name, token_hash) SELECT id, 's', CAST(gen_random_uuid() AS text) FROM projects LIMIT 1",
         "INSERT INTO issue_trash (issue_id, project_id, data) SELECT gen_random_uuid(), id, '{}' FROM projects LIMIT 1",
     ] {
         tx.exec(sql, &[]).await.unwrap();
@@ -314,6 +315,8 @@ fn owner_access_is_listed() {
         ("db/src/migrate.rs", 2),
         // Which workspace an OAuth code or refresh token belongs to.
         ("db/src/oauth.rs", 1),
+        // Share link lookup by hash.
+        ("db/src/pivot/shares.rs", 1),
         // Token lookup by hash.
         ("db/src/pivot/tokens.rs", 1),
         // Where begin_admin is defined.

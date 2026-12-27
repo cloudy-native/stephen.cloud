@@ -14,6 +14,7 @@ push.workspace = true
 trackers.workspace = true
 lambda_http.workspace = true
 axum.workspace = true
+aws-lc-rs = "1"
 base64 = "0.22"
 futures-util.workspace = true
 tokio = { workspace = true, features = ["time"] }

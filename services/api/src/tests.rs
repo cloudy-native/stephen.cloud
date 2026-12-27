@@ -38,6 +38,7 @@ mod projects;
 mod push;
 mod releases;
 mod sessions;
+mod shares;
 mod tasks;
 mod tenancy;
 mod trackers;
@@ -55,6 +56,7 @@ fn base(url: &str) -> App {
         github: None,
         trackers: None,
         ctx_cache: Default::default(),
+        seen: Default::default(),
         free: false,
         edge: None,
     }

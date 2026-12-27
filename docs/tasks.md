@@ -105,6 +105,29 @@ reads first. Below are milestones, where you change a name, a date or what done 
 dropped. Then **places** (where the work lives, which is how an agent finds the project), artifacts and past agent sessions.
 [Milestones](milestones.md) says how to use them.
 
+## Share a project
+
+**Share**, on the **Project** tab, makes a link that lets anyone who has it read the project, without an account. They can't
+change anything, and the page updates while they watch.
+
+1. Say who it's for and how long it should work: 7, 30 or 90 days, or until you remove it.
+2. Copy the link. It is shown only once, because Stephen keeps no copy. If you lose it, make another.
+3. **Remove** ends a link at once, also for someone who has the page open.
+
+| They see | They don't see |
+| --- | --- |
+| The project's name and stage, tracks and milestones | The brief and rules, which are written for agents |
+| Every task: title, description, status, priority, labels | Notes and the work log |
+| Done-when checks with their evidence, and why a task was dropped | What a **Needs you** step asks: the task only says *Waiting* |
+| Links on a task, such as pull requests | Places, artifacts, sessions, costs and history |
+| Which tasks of this project it waits for | Your other projects, and tasks about security alerts |
+
+Read through descriptions, evidence and links before you share: whatever is written there is shown as it is. Whoever has the
+link can pass it on, so make one for each person, and you can remove one without the others. A project can have 20.
+Search engines are asked not to list the page.
+
+## Work the way you like
+
 **Settings → How you work** holds what's true for every project: your priorities, your work style ("small PRs, ask before
 touching CI") and an optional persona. Agents get all three from `checkin` and `standup`.
 

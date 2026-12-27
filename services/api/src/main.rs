@@ -29,6 +29,7 @@ mod mcp;
 mod oauth;
 mod push;
 mod routes;
+mod shares;
 mod trackers;
 
 #[derive(Clone)]
@@ -48,6 +49,8 @@ struct App {
     trackers: Option<Arc<::trackers::Client>>,
     /// Cognito sub -> workspace context, so warm requests skip the lookup.
     ctx_cache: Arc<Mutex<HashMap<String, repo::Ctx>>>,
+    /// What share links showed lately.
+    seen: shares::Seen,
     /// A hosted Free stack (PIVOT_PLAN=free): agent calls are counted, and the Jira import and GitHub are off.
     free: bool,
     /// What CloudFront sends to prove a call came through it (PIVOT_EDGE_SECRET); None: any call will do.
@@ -79,6 +82,7 @@ fn router(app: App) -> Router {
         .merge(live::routes())
         .merge(push::routes())
         .merge(routes::routes())
+        .merge(shares::routes())
         .merge(trackers::routes())
         .merge(mcp::routes())
         .merge(oauth::routes())
@@ -326,6 +330,7 @@ async fn main() -> Result<(), lambda_http::Error> {
             ::trackers::http::Http::new()?,
         ))),
         ctx_cache: Default::default(),
+        seen: Default::default(),
         free: std::env::var("PIVOT_PLAN").is_ok_and(|p| p == "free"),
         edge: std::env::var("PIVOT_EDGE_SECRET").ok().map(Into::into),
     }))

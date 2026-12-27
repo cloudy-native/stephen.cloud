@@ -468,6 +468,7 @@ export function createIdbRepository(): Repository {
     },
 
     tokens: null,
+    shares: null,
     push: null,
     github: null,
     history: null,
