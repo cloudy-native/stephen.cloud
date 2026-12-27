@@ -3,6 +3,15 @@
 What changed in each version of Pivot, newest first. Published at [pivot.dinsor.org/releases](https://pivot.dinsor.org/releases/).
 New versions are added by [scripts/release.ts](scripts/release.ts) from the "Release notes" section of merged pull requests.
 
+## 1.8.0 (2026-12-27)
+
+- Share a project with a link: anyone who has it can read the project without an account, and follow along live.
+- Give a share link an end date, or remove it at any time to stop it at once.
+- Readers can open ticket details and see when public fields changed without exposing private notes, actors or old text.
+- Readers can filter and group tickets, follow blockers and see progress diagrams.
+- Readers can sort tickets by priority, status, title or latest update and restore the default order.
+- Readers can switch between list and board, open cards in the read-only drawer and keep their filters and ordering.
+
 ## 1.7.0 (2026-12-26)
 
 - The GitHub use cases in the docs now show which of your tasks wait, and what frees them, beside the steps.
