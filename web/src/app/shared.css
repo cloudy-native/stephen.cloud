@@ -23,6 +23,10 @@
 .sharedlist .lozenge { justify-self: end; }
 .sharedtask { padding: 2px 0 14px; display: grid; gap: 8px; }
 .sharedtask > * { min-width: 0; }
+.readerFields { margin: 0; }
+.readerFields dt { color: var(--muted); }
+.readerFields dd { margin: 0; padding: 5px 0; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.readerFields .tasklabel { white-space: normal; max-width: 100%; }
 .sharedtask h3 { margin: 4px 0 0; }
 .sharedtask > ul, .sharedtask .gated ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
 .sharedtask .md .md, .sharedtask li .md { padding-left: 18px; }

@@ -7,6 +7,7 @@ import { SITE_URL } from "../../../site";
 import { sharedGate, sharedBlockers, filterShared, describeChange, readerStatus, type SharedChange, sharedGroups, watchShared } from "../data/shared";
 import type { SharedProject, SharedTask } from "../data/types";
 import { createApiCaller } from "../data/http";
+import { ReaderFields } from "./ReaderFields";
 import { readerSort } from "../data/readerSort";
 import { Logo } from "../Logo";
 import { ProjBadge, StagePill, TypeIcon } from "./bits";
@@ -243,19 +244,9 @@ function Task(props: { task: SharedTask; data: SharedProject; blockers: SharedTa
       </div>
       <h2 id="readerTitle">{t().summary}</h2>
         <div class="sharedtask">
-          <p class="muted small">
-            {[
-              `${t().priority[0]!.toUpperCase()}${t().priority.slice(1)} priority`,
-              t().type === "bug" ? "Bug" : "Task",
-              props.data.tracks.find((k) => k.id === t().trackId)?.name,
-              props.data.milestones.find((m) => m.id === t().milestoneId)?.name,
-              "Updated " + new Date(t().updatedAt).toLocaleString(),
-              ...t().labels,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
+          <ReaderFields task={t()} data={props.data} history={history()} />
           <Show when={t().description}>
+            <h3>Description</h3>
             <Markdown text={t().description} />
           </Show>
           <Show when={props.blockers.length}>
