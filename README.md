@@ -212,6 +212,13 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 - Stephen data: Aurora keeps 35 days of automated backups (point-in-time restore), has deletion protection, and leaves a final snapshot if the cluster is ever deleted or replaced. A nightly export (19:00 UTC) writes every table as JSON to a versioned backup bucket that is retained when the stack is deleted (exports kept 365 days)
 - Termination protection on the stack and deletion protection on Cognito; the user pool, site bucket, logs and sealing key are retained if the stack is deleted
 
+## Continuous integration
+
+Every PR runs the web and website checks, including the demo seed check. PRs limited to `web/`, `website/` and
+`docs/` skip the server jobs. Other PRs and all pushes to `main` also run PostgreSQL-backed Rust tests in parallel
+with the ARM64 Lambda build and CDK synthesis. A new push to a PR cancels its previous run. The `build` check
+requires the web job and any required server jobs to pass. The website check runs separately.
+
 ## Commands
 
 For working on Stephen. The tools are the ones in [Deploy to AWS](#1-get-ready); `bun run preflight` in `infra` names what is missing.
