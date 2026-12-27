@@ -3,6 +3,7 @@ import { SITE_URL } from "../../../site";
 import { describeChange, readerStatus, type SharedChange, sharedGroups, watchShared } from "../data/shared";
 import type { SharedProject, SharedTask } from "../data/types";
 import { createApiCaller } from "../data/http";
+import { readerSort } from "../data/readerSort";
 import { Logo } from "../Logo";
 import { ProjBadge, StagePill, TypeIcon } from "./bits";
 import { Markdown } from "./Markdown";
@@ -67,6 +68,7 @@ export function Shared() {
 }
 
 function SharedView(props: { data: SharedProject }) {
+  const [order, setOrder] = createSignal("default");
   const p = () => props.data.project;
   const [selected, select] = createSignal("");
   const current = () => props.data.tasks.find((t) => t.id === selected());
@@ -79,6 +81,15 @@ function SharedView(props: { data: SharedProject }) {
         <h1>{p().name}</h1>
         <StagePill stage={p().stage} />
         <span class="spacer" />
+        <label class="small">Sort by{" "}
+          <select value={order()} onChange={(e) => setOrder(e.currentTarget.value)}>
+            <option value="default">Default order</option>
+            <option value="priority">Priority, highest first</option>
+            <option value="status">Status</option>
+            <option value="title">Title, A–Z</option>
+            <option value="updated">Recently updated</option>
+          </select>
+        </label>
         <span class="muted small">Read only</span>
       </header>
       <Show when={milestones().length}>
@@ -93,7 +104,7 @@ function SharedView(props: { data: SharedProject }) {
               <h2>{g().name}</h2> <span class="count">{g().tasks.length}</span>
             </summary>
             <ul class="sharedlist">
-              <For each={g().tasks} keyed={(t) => t.id}>
+              <For each={readerSort(g().tasks, order())} keyed={(t) => t.id}>
                 {(t) => (
                   <li>
                     <button class="readerRow" onClick={() => select(t().id)} aria-haspopup="dialog">
