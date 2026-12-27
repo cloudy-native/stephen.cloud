@@ -1,4 +1,5 @@
-import { STATUS_LABEL } from "./types";
+import { awaited, checked, type Gate } from "./gates";
+import { isOpen, STATUS_LABEL } from "./types";
 import { type ApiCall, createApiCaller } from "./http";
 import { startLive } from "./live";
 import { retrying } from "./retry";
@@ -116,4 +117,11 @@ export function filterShared(tasks: SharedTask[], status: string, priority: stri
 /** Resolve keys against the entire share, even when the list is filtered. */
 export function sharedBlockers(task: SharedTask, index: Map<string, SharedTask>) {
   return task.blockedBy.flatMap((key) => index.get(key) ?? []);
+}
+
+export function sharedGate(task: SharedTask, index: Map<string, SharedTask>): Gate | null {
+  if (!isOpen(task.status)) return null;
+  const blockers = awaited(sharedBlockers(task, index));
+  if (blockers.length) return { to: "start", items: blockers };
+  return task.doneWhen.length ? { to: "close", items: checked(task) } : null;
 }

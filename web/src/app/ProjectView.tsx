@@ -8,7 +8,8 @@ import { CameOut, milestoneArtifacts, MilestoneChip, MilestoneHead, MilestoneStr
 import { placeIn } from "./order";
 import { ARTIFACT_KINDS, FLOW, isOpen, PLACE_KINDS, PLACE_LABEL, STAGE_LABEL, STATUS_LABEL } from "../data/types";
 import { DoneButton } from "./DoneButton";
-import { anyGate, GateKey, GateMark } from "./Gates";
+import { GateKey } from "./Gates";
+import { anyGate, GateMark } from "./WorkspaceGates";
 import { badgeError, BadgeEditor, Icon, PriorityIcon, ProjBadge, relDay, relTime, StagePill, StatusPill, TypeIcon } from "./bits";
 import { Changes } from "./Changes";
 import { ExportButtons } from "./Export";

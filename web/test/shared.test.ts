@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { sharedBlockers, filterShared, describeChange, sharedGroups, watchShared } from "../src/data/shared";
+import { sharedGate, sharedBlockers, filterShared, describeChange, sharedGroups, watchShared } from "../src/data/shared";
 import type { SharedProject, SharedTask } from "../src/data/types";
 
 const task = (id: string, status: SharedTask["status"], trackId: string | null = null, updatedAt = "2026-01-01") => ({ id, status, trackId, updatedAt }) as SharedTask;
@@ -109,4 +109,12 @@ test("blockers resolve only inside the share, independently of list filters", ()
   const first = { ...task("1", "doing"), key: "A-1" };
   const second = { ...task("2", "ready"), blockedBy: ["OTHER-1", first.key] };
   expect(sharedBlockers(second, new Map([[first.key, first]]))).toEqual([first]);
+});
+
+test("shared diagrams use visible blockers before evidence and omit closed tasks", () => {
+  const first = { ...task("1", "doing"), key: "A-1" };
+  const t = { ...task("2", "ready"), blockedBy: ["A-1"], doneWhen: [{ text: "Checked", evidence: "test" }] };
+  expect(sharedGate(t, new Map([[first.key, first]]))).toEqual({ to: "start", items: [{ name: "A-1", state: "now" }] });
+  expect(sharedGate(t, new Map())).toEqual({ to: "close", items: [{ name: "Checked", state: "in" }] });
+  expect(sharedGate({ ...t, status: "done" }, new Map())).toBeNull();
 });
