@@ -112,3 +112,8 @@ export function filterShared(tasks: SharedTask[], status: string, priority: stri
     (!milestone || (t.milestoneId ?? "none") === milestone)
   );
 }
+
+/** Resolve keys against the entire share, even when the list is filtered. */
+export function sharedBlockers(task: SharedTask, index: Map<string, SharedTask>) {
+  return task.blockedBy.flatMap((key) => index.get(key) ?? []);
+}

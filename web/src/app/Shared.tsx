@@ -1,7 +1,7 @@
 import { PRIORITIES, STATUSES } from "../data/types";
 import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { SITE_URL } from "../../../site";
-import { filterShared, describeChange, readerStatus, type SharedChange, sharedGroups, watchShared } from "../data/shared";
+import { sharedBlockers, filterShared, describeChange, readerStatus, type SharedChange, sharedGroups, watchShared } from "../data/shared";
 import type { SharedProject, SharedTask } from "../data/types";
 import { createApiCaller } from "../data/http";
 import { Logo } from "../Logo";
@@ -69,7 +69,9 @@ export function Shared() {
 
 function SharedView(props: { data: SharedProject }) {
   const p = () => props.data.project;
-  const [selected, select] = createSignal("");
+  const [trail, setTrail] = createSignal<string[]>([]);
+  const selected = () => trail().at(-1);
+  const index = createMemo(() => new Map(props.data.tasks.map((t) => [t.key, t])));
   const current = () => props.data.tasks.find((t) => t.id === selected());
   const [status, setStatus] = createSignal("");
   const [priority, setPriority] = createSignal("");
@@ -135,7 +137,7 @@ function SharedView(props: { data: SharedProject }) {
               <For each={g().tasks} keyed={(t) => t.id}>
                 {(t) => (
                   <li>
-                    <button class="readerRow" onClick={() => select(t().id)} aria-haspopup="dialog">
+                    <button class="readerRow" onClick={() => setTrail([t().id])} aria-haspopup="dialog">
                       <TypeIcon type={t().type} />
                       <span class="key">{t().key}</span>
                       <span class="summary" title={t().summary}>{t().summary}</span>
@@ -149,13 +151,16 @@ function SharedView(props: { data: SharedProject }) {
         )}
       </For>
       <Show when={current()}>
-        {(task) => <Task task={task()} data={props.data} close={() => select("")} />}
+        {(task) => <Task task={task()} data={props.data} blockers={sharedBlockers(task(), index())}
+          open={(id) => setTrail([...trail(), id])}
+          back={trail().length > 1 ? () => setTrail(trail().slice(0, -1)) : undefined}
+          close={() => setTrail([])} />}
       </Show>
     </>
   );
 }
 
-function Task(props: { task: SharedTask; data: SharedProject; close: () => void }) {
+function Task(props: { task: SharedTask; data: SharedProject; blockers: SharedTask[]; open: (id: string) => void; back?: () => void; close: () => void }) {
   const t = () => props.task;
   let drawer!: HTMLDialogElement;
   onSettled(() => {
@@ -180,6 +185,7 @@ function Task(props: { task: SharedTask; data: SharedProject; close: () => void 
   return (
     <dialog ref={drawer} class="panel readerDrawer" aria-labelledby="readerTitle" onCancel={props.close}>
       <div class="readerHead">
+        <Show when={props.back}><button class="link" onClick={() => props.back?.()}>Back</button></Show>
         <strong>{t().key}</strong>
         <span class={`lozenge st-${t().status}`}>{readerStatus(t().status)}</span>
         <span class="spacer" />
@@ -195,7 +201,6 @@ function Task(props: { task: SharedTask; data: SharedProject; close: () => void 
               props.data.tracks.find((k) => k.id === t().trackId)?.name,
               props.data.milestones.find((m) => m.id === t().milestoneId)?.name,
               "Updated " + new Date(t().updatedAt).toLocaleString(),
-              t().blockedBy.length ? `Blocked by ${t().blockedBy.join(", ")}` : "",
               ...t().labels,
             ]
               .filter(Boolean)
@@ -203,6 +208,21 @@ function Task(props: { task: SharedTask; data: SharedProject; close: () => void 
           </p>
           <Show when={t().description}>
             <Markdown text={t().description} />
+          </Show>
+          <Show when={props.blockers.length}>
+            <h3>Blocked by</h3>
+            <ul>
+              <For each={props.blockers} keyed={(b) => b.id}>
+                {(b) => (
+                  <li>
+                    <button class="link readerBlock" onClick={() => props.open(b().id)}>
+                      {b().key} {b().summary}
+                    </button>{" "}
+                    <span class={`lozenge st-${b().status}`}>{readerStatus(b().status)}</span>
+                  </li>
+                )}
+              </For>
+            </ul>
           </Show>
           <Show when={t().doneWhen.length}>
             <h3>Done when</h3>

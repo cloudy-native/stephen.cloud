@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { filterShared, describeChange, sharedGroups, watchShared } from "../src/data/shared";
+import { sharedBlockers, filterShared, describeChange, sharedGroups, watchShared } from "../src/data/shared";
 import type { SharedProject, SharedTask } from "../src/data/types";
 
 const task = (id: string, status: SharedTask["status"], trackId: string | null = null, updatedAt = "2026-01-01") => ({ id, status, trackId, updatedAt }) as SharedTask;
@@ -103,4 +103,10 @@ test("explicit grouping keeps finished and unassigned readers' tasks in their gr
   p.milestones.push({ id: "m", name: "Launch", state: "done", due: null });
   expect(sharedGroups(p, "milestone").map((g) => [g.name, g.tasks[0].id])).toEqual([["Launch", "1"], ["No milestone", "2"]]);
   expect(sharedGroups(p, "track").map((g) => g.name)).toEqual(["B", "No track"]);
+});
+
+test("blockers resolve only inside the share, independently of list filters", () => {
+  const first = { ...task("1", "doing"), key: "A-1" };
+  const second = { ...task("2", "ready"), blockedBy: ["OTHER-1", first.key] };
+  expect(sharedBlockers(second, new Map([[first.key, first]]))).toEqual([first]);
 });
