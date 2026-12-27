@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 pub fn routes() -> Router<App> {
     let shared = Router::new()
+        .route("/api/shared/history/{id}", get(history))
         .route("/api/shared/project", get(project))
         .route("/api/shared/ticket", get(ticket))
         .route("/api/shared/version", get(version))
@@ -161,4 +162,17 @@ async fn version(State(app): State<App>, Viewer(share): Viewer) -> ApiResult<Jso
         None => None,
     };
     Ok(Json(json!({ "version": v })))
+}
+
+async fn history(
+    State(app): State<App>,
+    Viewer(share): Viewer,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<Value>> {
+    let link = ShareLink {
+        id: share.link,
+        ws: share.ws,
+        expires: None,
+    };
+    Ok(Json(pivot::shared_history(&app.db, link, id).await?))
 }

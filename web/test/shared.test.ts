@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { sharedGroups, watchShared } from "../src/data/shared";
+import { describeChange, sharedGroups, watchShared } from "../src/data/shared";
 import type { SharedProject, SharedTask } from "../src/data/types";
 
 const task = (id: string, status: SharedTask["status"], trackId: string | null = null, updatedAt = "2026-01-01") => ({ id, status, trackId, updatedAt }) as SharedTask;
@@ -82,4 +82,10 @@ test("when the link stops working the page says so and asks no more", async () =
   document.dispatchEvent(new Event("visibilitychange"));
   await settle();
   expect(asked.length).toBe(n);
+});
+
+test("history describes public changes in reader language", () => {
+  expect(describeChange({ at: "", action: "changed", fields: [
+    { name: "status", value: "needs_you" }, { name: "doneWhen", value: null },
+  ] })).toBe("Changed · Waiting, done-when checks");
 });

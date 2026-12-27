@@ -1,8 +1,8 @@
-import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { SITE_URL } from "../../../site";
-import { sharedGroups, watchShared } from "../data/shared";
+import { describeChange, readerStatus, type SharedChange, sharedGroups, watchShared } from "../data/shared";
 import type { SharedProject, SharedTask } from "../data/types";
-import { STATUS_LABEL } from "../data/types";
+import { createApiCaller } from "../data/http";
 import { Logo } from "../Logo";
 import { ProjBadge, StagePill, TypeIcon } from "./bits";
 import { Markdown } from "./Markdown";
@@ -68,6 +68,8 @@ export function Shared() {
 
 function SharedView(props: { data: SharedProject }) {
   const p = () => props.data.project;
+  const [selected, select] = createSignal("");
+  const current = () => props.data.tasks.find((t) => t.id === selected());
   const groups = createMemo(() => sharedGroups(props.data));
   const milestones = () => props.data.milestones.filter((m) => m.state === "open");
   return (
@@ -92,35 +94,68 @@ function SharedView(props: { data: SharedProject }) {
             </summary>
             <ul class="sharedlist">
               <For each={g().tasks} keyed={(t) => t.id}>
-                {(t) => <Task task={t()} milestone={props.data.milestones.find((m) => m.id === t().milestoneId)?.name} />}
+                {(t) => (
+                  <li>
+                    <button class="readerRow" onClick={() => select(t().id)} aria-haspopup="dialog">
+                      <TypeIcon type={t().type} />
+                      <span class="key">{t().key}</span>
+                      <span class="summary" title={t().summary}>{t().summary}</span>
+                      <span class={`lozenge st-${t().status}`}>{readerStatus(t().status)}</span>
+                    </button>
+                  </li>
+                )}
               </For>
             </ul>
           </details>
         )}
       </For>
+      <Show when={current()}>
+        {(task) => <Task task={task()} data={props.data} close={() => select("")} />}
+      </Show>
     </>
   );
 }
 
-function Task(props: { task: SharedTask; milestone?: string }) {
+function Task(props: { task: SharedTask; data: SharedProject; close: () => void }) {
   const t = () => props.task;
+  let drawer!: HTMLDialogElement;
+  onSettled(() => {
+    drawer.showModal();
+    return () => drawer.close();
+  });
+  const [history, setHistory] = createSignal<SharedChange[] | "failed" | null>(null);
+  const read = createApiCaller({ token: async () => location.hash.slice(1) });
+  createEffect(
+    () => [t().id, t().updatedAt] as const,
+    ([id]) => {
+      let active = true;
+      setHistory(null);
+      drawer.scrollTop = 0;
+      void read<SharedChange[]>("GET", `/shared/history/${id}`).then(
+        (entries) => { if (active) setHistory(entries); },
+        () => { if (active) setHistory("failed"); },
+      );
+      return () => { active = false; };
+    },
+  );
   return (
-    <li>
-      <details>
-        <summary>
-          <TypeIcon type={t().type} />
-          <span class="key">{t().key}</span>
-          <span class="summary" title={t().summary}>
-            {t().summary}
-          </span>
-          {/* "Needs you" is said to the owner; to anyone else the task is waiting. */}
-          <span class={`lozenge st-${t().status}`}>{t().status === "needs_you" ? "Waiting" : STATUS_LABEL[t().status]}</span>
-        </summary>
+    <dialog ref={drawer} class="panel readerDrawer" aria-labelledby="readerTitle" onCancel={props.close}>
+      <div class="readerHead">
+        <strong>{t().key}</strong>
+        <span class={`lozenge st-${t().status}`}>{readerStatus(t().status)}</span>
+        <span class="spacer" />
+        <span class="muted small">Read only</span>
+        <button class="btn" onClick={props.close}>Close</button>
+      </div>
+      <h2 id="readerTitle">{t().summary}</h2>
         <div class="sharedtask">
           <p class="muted small">
             {[
               `${t().priority[0]!.toUpperCase()}${t().priority.slice(1)} priority`,
-              props.milestone,
+              t().type === "bug" ? "Bug" : "Task",
+              props.data.tracks.find((k) => k.id === t().trackId)?.name,
+              props.data.milestones.find((m) => m.id === t().milestoneId)?.name,
+              "Updated " + new Date(t().updatedAt).toLocaleString(),
               t().blockedBy.length ? `Blocked by ${t().blockedBy.join(", ")}` : "",
               ...t().labels,
             ]
@@ -161,8 +196,23 @@ function Task(props: { task: SharedTask; milestone?: string }) {
             <h3>Outcome</h3>
             <Markdown text={t().resolution} />
           </Show>
+          <h3>History</h3>
+          <Show when={history()} fallback={<p role="status">Loading history…</p>}>
+            {(events) => (
+              <ul>
+                <For each={Array.isArray(events()) ? events() as SharedChange[] : []}
+                  fallback={<li>{events() === "failed" ? "Couldn’t load history." : "No changes recorded."}</li>}>
+                  {(event) => (
+                    <li>
+                      <time class="muted small" datetime={event.at}>{new Date(event.at).toLocaleString()}</time>
+                      <div>{describeChange(event)}</div>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            )}
+          </Show>
         </div>
-      </details>
-    </li>
+    </dialog>
   );
 }

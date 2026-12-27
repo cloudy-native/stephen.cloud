@@ -1,3 +1,4 @@
+import { STATUS_LABEL } from "./types";
 import { type ApiCall, createApiCaller } from "./http";
 import { startLive } from "./live";
 import { retrying } from "./retry";
@@ -76,4 +77,21 @@ export function sharedGroups(p: SharedProject): Group[] {
   const done = by("done", "Done");
   done.tasks.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   return [...tracks, rest, by("later", "Later"), done, by("dropped", "Dropped")].filter((g) => g.tasks.length);
+}
+
+export const readerStatus = (status: SharedTask["status"]) => status === "needs_you" ? "Waiting" : STATUS_LABEL[status];
+
+export interface SharedChange {
+  at: string;
+  action: string;
+  fields: { name: string; value: string | null }[];
+}
+
+export function describeChange(event: SharedChange) {
+  const fields = event.fields.map(({ name, value }) => {
+    if (name === "status" && value) return readerStatus(value as SharedTask["status"]);
+    if (name === "doneWhen") return "done-when checks";
+    return value ? `${name} → ${value}` : name;
+  });
+  return [event.action[0]!.toUpperCase() + event.action.slice(1), fields.join(", ")].join(" · ");
 }

@@ -119,8 +119,10 @@ change anything, and the page updates while they watch.
 | The project's name and stage, tracks and milestones | The brief and rules, which are written for agents |
 | Every task: title, description, status, priority, labels | Notes and the work log |
 | Done-when checks with their evidence, and why a task was dropped | What a **Needs you** step asks: the task only says *Waiting* |
-| Links on a task, such as pull requests | Places, artifacts, sessions, costs and history |
+| Links on a task, such as pull requests | Places, artifacts, sessions, costs and private history |
 | Which tasks of this project it waits for | Your other projects, and tasks about security alerts |
+
+Open a task in the read-only drawer to see its details and history. History shows when public fields changed, including status and priority changes. It omits names and earlier text.
 
 Read through descriptions, evidence and links before you share: whatever is written there is shown as it is. Whoever has the
 link can pass it on, so make one for each person, and you can remove one without the others. A project can have 20.
