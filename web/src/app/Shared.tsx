@@ -1,3 +1,4 @@
+import { boardCells, boardStatuses } from "../data/readerBoard";
 import { GateDiagram, GateJoin, GateKey } from "./Gates";
 import { awaited, checked } from "../data/gates";
 import { PRIORITIES, STATUSES } from "../data/types";
@@ -71,6 +72,7 @@ export function Shared() {
 }
 
 function SharedView(props: { data: SharedProject }) {
+  const [board, setBoard] = createSignal(false);
   const [order, setOrder] = createSignal("default");
   const p = () => props.data.project;
   const [trail, setTrail] = createSignal<string[]>([]);
@@ -84,6 +86,7 @@ function SharedView(props: { data: SharedProject }) {
   const tasks = createMemo(() => filterShared(props.data.tasks, status(), priority(), milestone()));
   const [by, setBy] = createSignal("default");
   const groups = createMemo(() => sharedGroups({ ...props.data, tasks: tasks() }, by()));
+  const columns = createMemo(() => boardStatuses(tasks(), status()));
   const milestones = () => props.data.milestones.filter((m) => m.state === "open");
   return (
     <>
@@ -92,6 +95,10 @@ function SharedView(props: { data: SharedProject }) {
         <h1>{p().name}</h1>
         <StagePill stage={p().stage} />
         <span class="spacer" />
+        <div class="readerSwitch" role="group" aria-label="View">
+          <button class="btn" aria-pressed={board() ? "false" : "true"} onClick={() => setBoard(false)}>List</button>
+          <button class="btn" aria-pressed={board() ? "true" : "false"} onClick={() => setBoard(true)}>Board</button>
+        </div>
         <label class="small">Sort by{" "}
           <select value={order()} onChange={(e) => setOrder(e.currentTarget.value)}>
             <option value="default">Default order</option>
@@ -142,25 +149,49 @@ function SharedView(props: { data: SharedProject }) {
       </div>
       <For each={groups()} keyed={(g) => by() + g.id} fallback={<p class="muted">{filtered() ? "No matching tasks." : "No tasks yet."}</p>}>
         {(g) => (
-          <details class="box" open={!!filtered() || !g().folded}>
+          <details class="box" open={board() || !!filtered() || !g().folded}>
             <summary>
               <h2>{g().name}</h2> <span class="count">{g().tasks.length}</span>
             </summary>
-            <ul class="sharedlist">
-              <For each={readerSort(g().tasks, order())} keyed={(t) => t.id}>
-                {(t) => (
-                  <li>
-                    <button class="readerRow" onClick={() => setTrail([t().id])} aria-haspopup="dialog">
-                      <TypeIcon type={t().type} />
-                      <span class="key">{t().key}</span>
-                      <span class="summary" title={t().summary}>{t().summary}</span>
-                      <span class="readerGate"><GateDiagram reader gate={sharedGate(t(), index())} /></span>
-                      <span class={`lozenge st-${t().status}`}>{readerStatus(t().status)}</span>
-                    </button>
-                  </li>
-                )}
-              </For>
-            </ul>
+            <Show when={board()} fallback={
+              <ul class="sharedlist">
+                <For each={readerSort(g().tasks, order())} keyed={(t) => t.id}>
+                  {(t) => (
+                    <li>
+                      <button class="readerRow" onClick={() => setTrail([t().id])} aria-haspopup="dialog">
+                        <TypeIcon type={t().type} />
+                        <span class="key">{t().key}</span>
+                        <span class="summary" title={t().summary}>{t().summary}</span>
+                        <span class="readerGate"><GateDiagram reader gate={sharedGate(t(), index())} /></span>
+                        <span class={`lozenge st-${t().status}`}>{readerStatus(t().status)}</span>
+                      </button>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            }>
+              <div class="readerBoard" role="region" aria-label={g().name} tabindex="0">
+                <For each={boardCells(readerSort(g().tasks, order()), columns())} keyed={(c) => c.status}>
+                  {(cell) => (
+                    <section class="readerLane">
+                      <h3>
+                        <span class={`lozenge st-${cell().status}`}>{readerStatus(cell().status)}</span>
+                        <span class="count">{cell().tasks.length}</span>
+                      </h3>
+                      <For each={cell().tasks} keyed={(t) => t.id}>
+                        {(t) => (
+                          <button class="bcard" aria-haspopup="dialog" draggable="false" onClick={() => setTrail([t().id])}>
+                            <span class="readerCardKey"><TypeIcon type={t().type} /> {t().key} · {t().priority}</span>
+                            <span>{t().summary}</span>
+                            <GateDiagram reader gate={sharedGate(t(), index())} />
+                          </button>
+                        )}
+                      </For>
+                    </section>
+                  )}
+                </For>
+              </div>
+            </Show>
           </details>
         )}
       </For>
