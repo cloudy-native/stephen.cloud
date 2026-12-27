@@ -21,7 +21,7 @@ export function Shares(props: { project: Project }) {
       <h2>Share</h2>
       <p class="muted small">
         Anyone with the link can read this project without an account, and can't change anything. They see its tasks with
-        descriptions, checks, evidence and links. They don't see the brief, rules, notes, work log, places, artifacts, sessions,
+        descriptions, checks, evidence, links and public field history. They don't see the brief, rules, notes, work log, places, artifacts, sessions,
         what a Needs you step asks, or security alerts.
       </p>
       <Show when={repo.shares} fallback={<p class="muted small">Share links need the online version.</p>}>

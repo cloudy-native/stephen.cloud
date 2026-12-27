@@ -39,8 +39,9 @@ sequenceDiagram
 
 - **API Gateway** lets `GET /api/shared/*` through without a sign-in, and no other method. Everything else under `/api` still
   needs a Cognito token, which a link's isn't, and `/mcp` refuses it by its shape.
-- **The Lambda** has three routes there (`services/api/src/shares.rs`): the project, a ticket for live updates, and the version.
-  None takes an id: the token alone says which project.
+- **The Lambda** has four routes there (`services/api/src/shares.rs`): the project, a ticket for live updates, the version and task history.
+  History loads on demand by task ID. The query checks the active link, project and alert exclusion again. Only changes
+  in this project to visible task fields appear, with values limited to status, priority and type.
 - **The project is read under row-level security**, like any request, and only through a link that still works.
 - **Every field is named** in one query (`shared_project` in `services/db/src/pivot/shares.rs`), so a new column stays private
   until someone adds it there. A test holds the list. Left out are the brief and rules, notes, the work log, places,

@@ -16,20 +16,23 @@
 .sharedlist { list-style: none; margin: 8px 0 0; padding: 0; }
 .sharedlist > li { border-top: 1px solid var(--line); }
 /* The same widths in every row, so that keys and states line up. */
-.sharedlist summary { display: grid; grid-template-columns: 18px 84px minmax(0, 1fr) 88px; align-items: center; gap: 8px; padding: 7px 0; list-style: none; }
-.sharedlist summary::-webkit-details-marker { display: none; }
-.sharedlist summary:hover { background: var(--hover); }
+.sharedlist .readerRow { display: grid; grid-template-columns: 18px 84px minmax(0, 1fr) 88px; align-items: center; gap: 8px; padding: 7px 0; list-style: none; }
+.sharedlist .readerRow:hover { background: var(--hover); }
 .sharedlist .key { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .sharedlist .summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sharedlist details[open] .summary { white-space: normal; overflow-wrap: anywhere; }
 .sharedlist .lozenge { justify-self: end; }
-.sharedtask { padding: 2px 0 14px 26px; display: grid; gap: 8px; }
+.sharedtask { padding: 2px 0 14px; display: grid; gap: 8px; }
 .sharedtask > * { min-width: 0; }
 .sharedtask h3 { margin: 4px 0 0; }
 .sharedtask > ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
 .sharedtask .md .md, .sharedtask li .md { padding-left: 18px; }
 @media (max-width: 600px) {
-  .sharedlist summary { grid-template-columns: 18px minmax(0, 1fr) auto; min-height: 44px; row-gap: 0; }
+  .sharedlist .readerRow { grid-template-columns: 18px minmax(0, 1fr) auto; min-height: 44px; row-gap: 0; }
   .sharedlist .summary { grid-area: 2 / 2 / auto / -1; white-space: normal; }
   .sharedtask { padding-left: 0; }
 }
+.sharedlist .readerRow { width: 100%; text-align: left; background: none; color: inherit; border: none; font: inherit; cursor: pointer; }
+.shared .readerDrawer { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(100%, 620px); height: 100%; max-height: 100%; max-width: 100%; border: 0; overflow-wrap: anywhere; overscroll-behavior: contain; }
+.readerDrawer::backdrop { background: rgb(0 0 0 / 32%); }
+.readerHead { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; background: var(--overlay); padding: 10px 0; z-index: 1; }
+.readerDrawer h2 { margin: 0; }

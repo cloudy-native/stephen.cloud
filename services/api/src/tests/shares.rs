@@ -70,10 +70,11 @@ async fn look(app: &Router, method: &str, path: &str, token: &str) -> (StatusCod
     (status, serde_json::from_slice(&bytes).unwrap_or_default())
 }
 
-const PATHS: [&str; 3] = [
+const PATHS: [&str; 4] = [
     "/api/shared/project",
     "/api/shared/ticket",
     "/api/shared/version",
+    "/api/shared/history/00000000-0000-0000-0000-000000000000",
 ];
 
 #[tokio::test]
@@ -164,6 +165,26 @@ async fn a_link_shows_its_project_and_nothing_private() {
     let text = v.to_string();
     assert!(!text.contains(&hush) && !text.contains("HUSH"), "{text}");
     assert!(!text.contains("example.com\",\"name"), "{text}");
+
+    let history = async |id: &str| {
+        look(
+            &c.app,
+            "GET",
+            &format!("/api/shared/history/{id}"),
+            secret(&link),
+        )
+        .await
+    };
+    let (status, events) = history(&shown).await;
+    assert_eq!(status, StatusCode::OK, "{events}");
+    assert_eq!(events[0]["fields"][1]["value"], "needs_you");
+    assert_eq!(events[1]["action"], "created");
+    for hidden in [&hush[..], "needsWhere", "Read me", "memberId", "agent"] {
+        assert!(!events.to_string().contains(hidden), "{events}");
+    }
+    for hidden in [&blocker, &alert] {
+        assert_eq!(history(hidden).await.0, StatusCode::NOT_FOUND);
+    }
 
     // Exactly these fields: a new one is a decision.
     let fields = |v: &Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();

@@ -151,3 +151,31 @@ pub async fn shared_project(db: &Db, link: ShareLink) -> Result<Value> {
         .await;
     json(finish(tx, r).await?)
 }
+
+/// Read one visible task's timeline separately so it doesn't inflate every project refresh.
+/// Never return historical prose (including redacted titles), actors or private field names.
+pub async fn shared_history(db: &Db, link: ShareLink, issue: Uuid) -> Result<Value> {
+    let mut tx = db.begin_ws(link.ws).await?;
+    let r = tx.query(
+        "SELECT CAST(COALESCE((
+           SELECT jsonb_agg(jsonb_build_object('at', iso(c.at), 'action', c.action,
+             'fields', visible.fields) ORDER BY c.at DESC, c.id)
+           FROM changes c
+           CROSS JOIN LATERAL (
+             SELECT jsonb_agg(jsonb_build_object('name', f->>'field',
+               'value', CASE WHEN f->>'field' IN ('status','priority','type') THEN f->'to' END)) AS fields
+             FROM jsonb_array_elements(c.fields) f
+             WHERE f->>'field' IN ('status','priority','type','title','description','track',
+               'milestone','doneWhen','resolution','labels')
+           ) visible
+           WHERE c.issue_id = i.id AND c.project_id = i.project_id AND c.kind = 'task'
+             AND c.from_project_id IS NULL AND visible.fields IS NOT NULL
+         ), '[]') AS text)
+         FROM issues i JOIN share_links s ON s.project_id = i.project_id
+         WHERE s.id = CAST(:link AS uuid) AND i.id = CAST(:issue AS uuid)
+           AND (s.expires_at IS NULL OR s.expires_at > now())
+           AND NOT EXISTS (SELECT 1 FROM github_alerts a WHERE a.issue_id = i.id)",
+        &[("link", p(link.id)), ("issue", p(issue))],
+    ).await;
+    json(finish(tx, r).await?)
+}
