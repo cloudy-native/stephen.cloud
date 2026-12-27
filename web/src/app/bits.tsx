@@ -382,3 +382,25 @@ export function Icon(props: { name: IconName; size?: number; label?: string }) {
     </svg>
   );
 }
+
+export function ProjectTabs<T extends string>(props: { tabs: readonly (readonly [T, string])[]; active: T; open: (tab: T) => void }) {
+  return (
+    <nav class="seg" aria-label="Project view">
+      <For each={props.tabs}>
+        {([tab, label]) => (
+          <button class={{ on: props.active === tab }} aria-pressed={props.active === tab ? "true" : "false"} onClick={() => props.open(tab)}>
+            {label}
+          </button>
+        )}
+      </For>
+    </nav>
+  );
+}
+
+export function ClosePanel(props: { close: () => void }) {
+  return (
+    <button class="ghost iconbtn" title="Close (Esc)" aria-label="Close" onClick={props.close}>
+      <Icon name="close" size={18} />
+    </button>
+  );
+}

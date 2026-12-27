@@ -125,7 +125,7 @@ Readers can use **Sort by** in the header to order tasks within each group by pr
 | Links on a task, such as pull requests | Places, artifacts, sessions, costs and private history |
 | Which tasks of this project it waits for | Your other projects, and tasks about security alerts |
 
-Choose **Board** to see shared tasks in status columns. Select a card to read its details. Cards cannot be dragged or edited. Switch back to **List** without losing your filters or sort order.
+Choose **Board** to see shared tasks in status columns. Select a card to read its details. Cards cannot be dragged or edited. On narrow screens, statuses stack vertically. Switch back to **Tasks** without losing your filters or sort order.
 
 Use **Group by** to put all matching tasks under their track or milestone, including finished tasks. Tasks without one appear last.
 
