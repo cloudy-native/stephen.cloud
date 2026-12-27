@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { describeChange, sharedGroups, watchShared } from "../src/data/shared";
+import { sharedGate, sharedBlockers, filterShared, describeChange, sharedGroups, watchShared } from "../src/data/shared";
 import type { SharedProject, SharedTask } from "../src/data/types";
 
 const task = (id: string, status: SharedTask["status"], trackId: string | null = null, updatedAt = "2026-01-01") => ({ id, status, trackId, updatedAt }) as SharedTask;
@@ -88,4 +88,33 @@ test("history describes public changes in reader language", () => {
   expect(describeChange({ at: "", action: "changed", fields: [
     { name: "status", value: "needs_you" }, { name: "doneWhen", value: null },
   ] })).toBe("Changed · Waiting, done-when checks");
+});
+
+test("reader filters intersect, include no milestone and clear without changing the project", () => {
+  const a = { ...task("a", "needs_you"), priority: "high", milestoneId: null } as SharedTask;
+  const tasks = [a, { ...a, milestoneId: "m" }, { ...a, priority: "low" as const }, { ...a, status: "done" as const }];
+  expect(filterShared(tasks, "needs_you", "high", "none")).toEqual([a]);
+  expect(filterShared(tasks, "", "", "m")).toEqual([tasks[1]]);
+  expect(filterShared(tasks, "", "", "")).toHaveLength(4);
+});
+
+test("explicit grouping keeps finished and unassigned readers' tasks in their groups", () => {
+  const p = project([{ ...task("1", "done", "b"), milestoneId: "m" }, task("2", "later")]);
+  p.milestones.push({ id: "m", name: "Launch", state: "done", due: null });
+  expect(sharedGroups(p, "milestone").map((g) => [g.name, g.tasks[0].id])).toEqual([["Launch", "1"], ["No milestone", "2"]]);
+  expect(sharedGroups(p, "track").map((g) => g.name)).toEqual(["B", "No track"]);
+});
+
+test("blockers resolve only inside the share, independently of list filters", () => {
+  const first = { ...task("1", "doing"), key: "A-1" };
+  const second = { ...task("2", "ready"), blockedBy: ["OTHER-1", first.key] };
+  expect(sharedBlockers(second, new Map([[first.key, first]]))).toEqual([first]);
+});
+
+test("shared diagrams use visible blockers before evidence and omit closed tasks", () => {
+  const first = { ...task("1", "doing"), key: "A-1" };
+  const t = { ...task("2", "ready"), blockedBy: ["A-1"], doneWhen: [{ text: "Checked", evidence: "test" }] };
+  expect(sharedGate(t, new Map([[first.key, first]]))).toEqual({ to: "start", items: [{ name: "A-1", state: "now" }] });
+  expect(sharedGate(t, new Map())).toEqual({ to: "close", items: [{ name: "Checked", state: "in" }] });
+  expect(sharedGate({ ...t, status: "done" }, new Map())).toBeNull();
 });

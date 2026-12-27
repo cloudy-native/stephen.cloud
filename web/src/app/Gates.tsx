@@ -1,7 +1,5 @@
-import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
-import { gateSaid, gateWords, lines, nextGate, type WaitState } from "../data/gates";
-import type { Issue } from "../data/types";
-import { db } from "./store";
+import { createSignal, For, onSettled, Show } from "solid-js";
+import { gateSaid, gateWords, lines, type Gate, type WaitState } from "../data/gates";
 import "./gates.css";
 
 /*
@@ -48,8 +46,9 @@ const H = 24;
 const Y = H / 2;
 
 /** The gate a task is at, in a row or on a card. Tasks flow in from elsewhere; a task's own checks fork from it and join again. */
-export function GateMark(props: { issue: Issue }) {
-  const gate = createMemo(() => nextGate(props.issue, db));
+export function GateDiagram(props: { gate: Gate | null; reader?: boolean }) {
+  const gate = () => props.gate;
+  const label = (text: string) => props.reader ? text.replace("needs you", "waiting") : text;
   return (
     <Show when={gate()}>
       {(g) => {
@@ -62,8 +61,8 @@ export function GateMark(props: { issue: Issue }) {
           return l.map((state, k) => ({ state, x: fork() ? 17 : 4, y: Y + (k - (l.length - 1) / 2) * gap, r: l.length > 3 ? 2.2 : 2.8 }));
         };
         return (
-          <span class="gate" role="img" aria-label={gateSaid(g())} title={gateSaid(g())}>
-            <span class={["gatewords", words().tone]}>{words().text}</span>
+          <span class="gate" role="img" aria-label={label(gateSaid(g()))} title={label(gateSaid(g()))}>
+            <span class={["gatewords", words().tone]}>{label(words().text)}</span>
             <svg width={fork() ? 46 : 40} height={H} aria-hidden="true">
               <For each={dots()} keyed={false}>
                 {(p) => (
@@ -122,7 +121,7 @@ export function GateJoin(props: { to: "start" | "close"; states: WaitState[]; op
 }
 
 /** What the shapes mean, under a list that has some. */
-export function GateKey() {
+export function GateKey(props: { reader?: boolean }) {
   const KEY: [WaitState, string][] = [["not", "not yet"], ["now", "under way"], ["you", "needs you"], ["failed", "failed"], ["in", "in"]];
   return (
     <p class="gatekey muted small">
@@ -132,12 +131,10 @@ export function GateKey() {
             <svg width="14" height="14" aria-hidden="true">
               <Dot x={7} y={7} r={5} state={state} />
             </svg>
-            {text}
+            {props.reader && state === "you" ? "waiting" : text}
           </span>
         )}
       </For>
     </p>
   );
 }
-/** Whether any of these tasks waits for something. */
-export const anyGate = (items: Issue[]) => items.some((i) => nextGate(i, db));

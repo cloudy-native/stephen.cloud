@@ -1,4 +1,5 @@
-import { STATUS_LABEL } from "./types";
+import { awaited, checked, type Gate } from "./gates";
+import { isOpen, STATUS_LABEL } from "./types";
 import { type ApiCall, createApiCaller } from "./http";
 import { startLive } from "./live";
 import { retrying } from "./retry";
@@ -69,14 +70,23 @@ export interface Group {
 }
 
 /** Open work by track, in order; then Later, Done (newest first) and Dropped. */
-export function sharedGroups(p: SharedProject): Group[] {
+export function sharedGroups(p: SharedProject, by = "default"): Group[] {
+  if (by === "track" || by === "milestone") {
+    const field = by === "track" ? "trackId" : "milestoneId";
+    const options = by === "track" ? p.tracks : p.milestones;
+    const groups = new Map<string, Group>();
+    for (const { id, name } of options) groups.set(id, { id, name, tasks: [], folded: false });
+    const rest: Group = { id: "", name: `No ${by}`, tasks: [], folded: false };
+    for (const task of p.tasks) (groups.get(task[field] ?? "") ?? rest).tasks.push(task);
+    return [...groups.values(), rest].filter((g) => g.tasks.length);
+  }
   const now = p.tasks.filter((t) => !["later", "done", "dropped"].includes(t.status));
   const tracks = p.tracks.map((k) => ({ id: k.id, name: k.name, tasks: now.filter((t) => t.trackId === k.id), folded: false })).filter((g) => g.tasks.length);
   const rest = { id: "", name: tracks.length ? "No track" : "Tasks", tasks: now.filter((t) => !tracks.some((g) => g.id === t.trackId)), folded: false };
-  const by = (status: string, name: string) => ({ id: status, name, tasks: p.tasks.filter((t) => t.status === status), folded: true });
-  const done = by("done", "Done");
+  const byStatus = (status: string, name: string) => ({ id: status, name, tasks: p.tasks.filter((t) => t.status === status), folded: true });
+  const done = byStatus("done", "Done");
   done.tasks.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  return [...tracks, rest, by("later", "Later"), done, by("dropped", "Dropped")].filter((g) => g.tasks.length);
+  return [...tracks, rest, byStatus("later", "Later"), done, byStatus("dropped", "Dropped")].filter((g) => g.tasks.length);
 }
 
 export const readerStatus = (status: SharedTask["status"]) => status === "needs_you" ? "Waiting" : STATUS_LABEL[status];
@@ -94,4 +104,24 @@ export function describeChange(event: SharedChange) {
     return value ? `${name} → ${value}` : name;
   });
   return [event.action[0]!.toUpperCase() + event.action.slice(1), fields.join(", ")].join(" · ");
+}
+
+export function filterShared(tasks: SharedTask[], status: string, priority: string, milestone: string) {
+  return tasks.filter((t) =>
+    (!status || t.status === status) &&
+    (!priority || t.priority === priority) &&
+    (!milestone || (t.milestoneId ?? "none") === milestone)
+  );
+}
+
+/** Resolve keys against the entire share, even when the list is filtered. */
+export function sharedBlockers(task: SharedTask, index: Map<string, SharedTask>) {
+  return task.blockedBy.flatMap((key) => index.get(key) ?? []);
+}
+
+export function sharedGate(task: SharedTask, index: Map<string, SharedTask>): Gate | null {
+  if (!isOpen(task.status)) return null;
+  const blockers = awaited(sharedBlockers(task, index));
+  if (blockers.length) return { to: "start", items: blockers };
+  return task.doneWhen.length ? { to: "close", items: checked(task) } : null;
 }
