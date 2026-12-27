@@ -1,7 +1,9 @@
+import { GateDiagram, GateJoin, GateKey } from "./Gates";
+import { awaited, checked } from "../data/gates";
 import { PRIORITIES, STATUSES } from "../data/types";
 import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { SITE_URL } from "../../../site";
-import { sharedBlockers, filterShared, describeChange, readerStatus, type SharedChange, sharedGroups, watchShared } from "../data/shared";
+import { sharedGate, sharedBlockers, filterShared, describeChange, readerStatus, type SharedChange, sharedGroups, watchShared } from "../data/shared";
 import type { SharedProject, SharedTask } from "../data/types";
 import { createApiCaller } from "../data/http";
 import { Logo } from "../Logo";
@@ -141,6 +143,7 @@ function SharedView(props: { data: SharedProject }) {
                       <TypeIcon type={t().type} />
                       <span class="key">{t().key}</span>
                       <span class="summary" title={t().summary}>{t().summary}</span>
+                      <span class="readerGate"><GateDiagram reader gate={sharedGate(t(), index())} /></span>
                       <span class={`lozenge st-${t().status}`}>{readerStatus(t().status)}</span>
                     </button>
                   </li>
@@ -150,6 +153,7 @@ function SharedView(props: { data: SharedProject }) {
           </details>
         )}
       </For>
+      <Show when={tasks().some((t) => sharedGate(t, index()))}><GateKey reader /></Show>
       <Show when={current()}>
         {(task) => <Task task={task()} data={props.data} blockers={sharedBlockers(task(), index())}
           open={(id) => setTrail([...trail(), id])}
@@ -162,6 +166,9 @@ function SharedView(props: { data: SharedProject }) {
 
 function Task(props: { task: SharedTask; data: SharedProject; blockers: SharedTask[]; open: (id: string) => void; back?: () => void; close: () => void }) {
   const t = () => props.task;
+  let blockers!: HTMLUListElement;
+  let checks!: HTMLUListElement;
+  const evidence = () => checked(t()).map((item) => item.state);
   let drawer!: HTMLDialogElement;
   onSettled(() => {
     drawer.showModal();
@@ -211,31 +218,37 @@ function Task(props: { task: SharedTask; data: SharedProject; blockers: SharedTa
           </Show>
           <Show when={props.blockers.length}>
             <h3>Blocked by</h3>
-            <ul>
-              <For each={props.blockers} keyed={(b) => b.id}>
-                {(b) => (
-                  <li>
-                    <button class="link readerBlock" onClick={() => props.open(b().id)}>
-                      {b().key} {b().summary}
-                    </button>{" "}
-                    <span class={`lozenge st-${b().status}`}>{readerStatus(b().status)}</span>
-                  </li>
-                )}
-              </For>
-            </ul>
+            <div class="gated">
+              <ul ref={blockers}>
+                <For each={props.blockers} keyed={(b) => b.id}>
+                  {(b) => (
+                    <li>
+                      <button class="link readerBlock" onClick={() => props.open(b().id)}>
+                        {b().key} {b().summary}
+                      </button>{" "}
+                      <span class={`lozenge st-${b().status}`}>{readerStatus(b().status)}</span>
+                    </li>
+                  )}
+                </For>
+              </ul>
+              <GateJoin to="start" states={awaited(props.blockers).map((item) => item.state)} open={false} list={() => blockers} />
+            </div>
           </Show>
           <Show when={t().doneWhen.length}>
             <h3>Done when</h3>
-            <ul>
-              <For each={t().doneWhen} keyed={false}>
-                {(c) => (
-                  <li>
-                    {c().evidence ? "✓" : "○"} {c().text}
-                    <Show when={c().evidence}>{(e) => <Markdown class="muted small" text={e()} />}</Show>
-                  </li>
-                )}
-              </For>
-            </ul>
+            <div class="gated">
+              <ul ref={checks}>
+                <For each={t().doneWhen} keyed={false}>
+                  {(c) => (
+                    <li>
+                      {c().evidence ? "✓" : "○"} {c().text}
+                      <Show when={c().evidence}>{(e) => <Markdown class="muted small" text={e()} />}</Show>
+                    </li>
+                  )}
+                </For>
+              </ul>
+              <GateJoin to="close" states={evidence()} open={evidence().every((s) => s === "in")} list={() => checks} />
+            </div>
           </Show>
           <Show when={t().links.length}>
             <h3>Links</h3>
