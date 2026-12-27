@@ -1,6 +1,7 @@
+import { PRIORITIES, STATUSES } from "../data/types";
 import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { SITE_URL } from "../../../site";
-import { describeChange, readerStatus, type SharedChange, sharedGroups, watchShared } from "../data/shared";
+import { filterShared, describeChange, readerStatus, type SharedChange, sharedGroups, watchShared } from "../data/shared";
 import type { SharedProject, SharedTask } from "../data/types";
 import { createApiCaller } from "../data/http";
 import { Logo } from "../Logo";
@@ -70,7 +71,12 @@ function SharedView(props: { data: SharedProject }) {
   const p = () => props.data.project;
   const [selected, select] = createSignal("");
   const current = () => props.data.tasks.find((t) => t.id === selected());
-  const groups = createMemo(() => sharedGroups(props.data));
+  const [status, setStatus] = createSignal("");
+  const [priority, setPriority] = createSignal("");
+  const [milestone, setMilestone] = createSignal("");
+  const filtered = () => status() || priority() || milestone();
+  const tasks = createMemo(() => filterShared(props.data.tasks, status(), priority(), milestone()));
+  const groups = createMemo(() => sharedGroups({ ...props.data, tasks: tasks() }));
   const milestones = () => props.data.milestones.filter((m) => m.state === "open");
   return (
     <>
@@ -86,9 +92,34 @@ function SharedView(props: { data: SharedProject }) {
           Next: {milestones().map((m) => (m.due ? `${m.name} (${m.due})` : m.name)).join(" · ")}
         </p>
       </Show>
-      <For each={groups()} keyed={(g) => g.id} fallback={<p class="muted">No tasks yet.</p>}>
+      <div class="readerFilters" role="group" aria-label="Filter tasks">
+        <label>Status
+          <select value={status()} onChange={(e) => setStatus(e.currentTarget.value)}>
+            <option value="">All statuses</option>
+            <For each={STATUSES}>{(s) => <option value={s}>{readerStatus(s)}</option>}</For>
+          </select>
+        </label>
+        <label>Priority
+          <select value={priority()} onChange={(e) => setPriority(e.currentTarget.value)}>
+            <option value="">All priorities</option>
+            <For each={PRIORITIES}>{(p) => <option value={p}>{p[0]!.toUpperCase() + p.slice(1)}</option>}</For>
+          </select>
+        </label>
+        <label>Milestone
+          <select value={milestone()} onChange={(e) => setMilestone(e.currentTarget.value)}>
+            <option value="">All milestones</option>
+            <option value="none">No milestone</option>
+            <For each={props.data.milestones}>{(m) => <option value={m.id}>{m.name}</option>}</For>
+          </select>
+        </label>
+        <Show when={filtered()}>
+          <button class="btn" onClick={() => { setStatus(""); setPriority(""); setMilestone(""); }}>Clear filters</button>
+        </Show>
+        <span class="muted small" role="status">{tasks().length} of {props.data.tasks.length}</span>
+      </div>
+      <For each={groups()} keyed={(g) => g.id} fallback={<p class="muted">{filtered() ? "No matching tasks." : "No tasks yet."}</p>}>
         {(g) => (
-          <details class="box" open={!g().folded}>
+          <details class="box" open={!!filtered() || !g().folded}>
             <summary>
               <h2>{g().name}</h2> <span class="count">{g().tasks.length}</span>
             </summary>
