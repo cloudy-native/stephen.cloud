@@ -53,7 +53,12 @@ fn secret(link: &Value) -> &str {
 }
 
 /// As a stranger: no sign-in, only the link's token.
-async fn look(app: &Router, method: &str, path: &str, token: &str) -> (StatusCode, Value) {
+pub(super) async fn look(
+    app: &Router,
+    method: &str,
+    path: &str,
+    token: &str,
+) -> (StatusCode, Value) {
     let req = Request::builder()
         .method(method)
         .uri(path)

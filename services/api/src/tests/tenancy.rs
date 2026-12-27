@@ -587,6 +587,27 @@ async fn rest_gives_nothing_across_workspaces() {
             assert!(s.is_success(), "{what}");
         }
     }
+    // Shared history uses a reader link instead of B's signed-in session.
+    let (status, link) =
+        x.b.call(
+            "POST",
+            &format!("/api/projects/{own_p}/shares"),
+            Some(json!({ "name": "Reader" })),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{link}");
+    let token = link["token"].as_str().unwrap();
+    let route = "/api/shared/history/{id}";
+    for (issue, expected) in [
+        (own_i.clone(), StatusCode::OK),
+        (id("issue"), StatusCode::NOT_FOUND),
+    ] {
+        let path = route.replace("{id}", &issue);
+        let (status, body) = shares::look(&x.b.app, "GET", &path, token).await;
+        assert_eq!(status, expected, "{path}: {body}");
+        assert!(!body.to_string().contains(&x.marker));
+    }
+    tried.insert(route.to_owned());
     assert_eq!(tried, id_routes(), "every route with an id is tried");
     // Every part of an export, whole and by A's project.
     for part in [
