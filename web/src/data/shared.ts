@@ -69,14 +69,23 @@ export interface Group {
 }
 
 /** Open work by track, in order; then Later, Done (newest first) and Dropped. */
-export function sharedGroups(p: SharedProject): Group[] {
+export function sharedGroups(p: SharedProject, by = "default"): Group[] {
+  if (by === "track" || by === "milestone") {
+    const field = by === "track" ? "trackId" : "milestoneId";
+    const options = by === "track" ? p.tracks : p.milestones;
+    const groups = new Map<string, Group>();
+    for (const { id, name } of options) groups.set(id, { id, name, tasks: [], folded: false });
+    const rest: Group = { id: "", name: `No ${by}`, tasks: [], folded: false };
+    for (const task of p.tasks) (groups.get(task[field] ?? "") ?? rest).tasks.push(task);
+    return [...groups.values(), rest].filter((g) => g.tasks.length);
+  }
   const now = p.tasks.filter((t) => !["later", "done", "dropped"].includes(t.status));
   const tracks = p.tracks.map((k) => ({ id: k.id, name: k.name, tasks: now.filter((t) => t.trackId === k.id), folded: false })).filter((g) => g.tasks.length);
   const rest = { id: "", name: tracks.length ? "No track" : "Tasks", tasks: now.filter((t) => !tracks.some((g) => g.id === t.trackId)), folded: false };
-  const by = (status: string, name: string) => ({ id: status, name, tasks: p.tasks.filter((t) => t.status === status), folded: true });
-  const done = by("done", "Done");
+  const byStatus = (status: string, name: string) => ({ id: status, name, tasks: p.tasks.filter((t) => t.status === status), folded: true });
+  const done = byStatus("done", "Done");
   done.tasks.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  return [...tracks, rest, by("later", "Later"), done, by("dropped", "Dropped")].filter((g) => g.tasks.length);
+  return [...tracks, rest, byStatus("later", "Later"), done, byStatus("dropped", "Dropped")].filter((g) => g.tasks.length);
 }
 
 export const readerStatus = (status: SharedTask["status"]) => status === "needs_you" ? "Waiting" : STATUS_LABEL[status];

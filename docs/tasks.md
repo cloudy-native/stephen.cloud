@@ -122,6 +122,8 @@ change anything, and the page updates while they watch.
 | Links on a task, such as pull requests | Places, artifacts, sessions, costs and private history |
 | Which tasks of this project it waits for | Your other projects, and tasks about security alerts |
 
+Use **Group by** to put all matching tasks under their track or milestone, including finished tasks. Tasks without one appear last.
+
 Filter shared tasks by status, priority and milestone together. Choose **Clear filters** to see everything again.
 
 Open a task in the read-only drawer to see its details and history. History shows when public fields changed, including status and priority changes. It omits names and earlier text.
