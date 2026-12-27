@@ -50,3 +50,13 @@
   .readerGate:empty { display: none; }
   .readerRow > .lozenge { grid-area: 1 / 3; }
 }
+
+.readerSwitch { display: flex; gap: 4px; }
+.readerSwitch [aria-pressed=true] { background: var(--accent); color: white; }
+.shared:has(.readerBoard) { max-width: 1560px; }
+.readerBoard { display: flex; gap: 12px; overflow-x: auto; padding: 12px 2px; scroll-snap-type: x proximity; }
+.readerLane { flex: 1 0 min(212px, 85%); min-width: 0; display: grid; align-content: start; gap: 8px; scroll-snap-align: start; }
+.readerLane h3 { display: flex; align-items: center; gap: 6px; margin: 0; }
+.readerLane .bcard { cursor: pointer; text-align: left; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.readerLane .bcard:is(:hover, :focus-visible) { border-color: var(--accent); }
+.readerCardKey { display: flex; align-items: center; gap: 6px; color: var(--card-muted); font-size: 12px; }
