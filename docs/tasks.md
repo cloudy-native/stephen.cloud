@@ -110,6 +110,9 @@ dropped. Then **places** (where the work lives, which is how an agent finds the 
 **Share**, on the **Project** tab, makes a link that lets anyone who has it read the project, without an account. They can't
 change anything, and the page updates while they watch.
 
+Readers can use **Sort by** in the header to order tasks within each group by priority, status, title or latest update.
+**Default order** restores the original list. Sorting only affects the reader’s view.
+
 1. Say who it's for and how long it should work: 7, 30 or 90 days, or until you remove it.
 2. Copy the link. It is shown only once, because Stephen keeps no copy. If you lose it, make another.
 3. **Remove** ends a link at once, also for someone who has the page open.
