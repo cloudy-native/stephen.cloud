@@ -1,6 +1,9 @@
+import { GateDiagram, GateJoin, GateKey } from "./Gates";
+import { awaited, checked } from "../data/gates";
+import { PRIORITIES, STATUSES } from "../data/types";
 import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { SITE_URL } from "../../../site";
-import { describeChange, readerStatus, type SharedChange, sharedGroups, watchShared } from "../data/shared";
+import { sharedGate, sharedBlockers, filterShared, describeChange, readerStatus, type SharedChange, sharedGroups, watchShared } from "../data/shared";
 import type { SharedProject, SharedTask } from "../data/types";
 import { createApiCaller } from "../data/http";
 import { readerSort } from "../data/readerSort";
@@ -70,9 +73,17 @@ export function Shared() {
 function SharedView(props: { data: SharedProject }) {
   const [order, setOrder] = createSignal("default");
   const p = () => props.data.project;
-  const [selected, select] = createSignal("");
+  const [trail, setTrail] = createSignal<string[]>([]);
+  const selected = () => trail().at(-1);
+  const index = createMemo(() => new Map(props.data.tasks.map((t) => [t.key, t])));
   const current = () => props.data.tasks.find((t) => t.id === selected());
-  const groups = createMemo(() => sharedGroups(props.data));
+  const [status, setStatus] = createSignal("");
+  const [priority, setPriority] = createSignal("");
+  const [milestone, setMilestone] = createSignal("");
+  const filtered = () => status() || priority() || milestone();
+  const tasks = createMemo(() => filterShared(props.data.tasks, status(), priority(), milestone()));
+  const [by, setBy] = createSignal("default");
+  const groups = createMemo(() => sharedGroups({ ...props.data, tasks: tasks() }, by()));
   const milestones = () => props.data.milestones.filter((m) => m.state === "open");
   return (
     <>
@@ -97,9 +108,41 @@ function SharedView(props: { data: SharedProject }) {
           Next: {milestones().map((m) => (m.due ? `${m.name} (${m.due})` : m.name)).join(" · ")}
         </p>
       </Show>
-      <For each={groups()} keyed={(g) => g.id} fallback={<p class="muted">No tasks yet.</p>}>
+      <div class="readerFilters" role="group" aria-label="Filter tasks">
+        <label>Status
+          <select value={status()} onChange={(e) => setStatus(e.currentTarget.value)}>
+            <option value="">All statuses</option>
+            <For each={STATUSES}>{(s) => <option value={s}>{readerStatus(s)}</option>}</For>
+          </select>
+        </label>
+        <label>Priority
+          <select value={priority()} onChange={(e) => setPriority(e.currentTarget.value)}>
+            <option value="">All priorities</option>
+            <For each={PRIORITIES}>{(p) => <option value={p}>{p[0]!.toUpperCase() + p.slice(1)}</option>}</For>
+          </select>
+        </label>
+        <label>Milestone
+          <select value={milestone()} onChange={(e) => setMilestone(e.currentTarget.value)}>
+            <option value="">All milestones</option>
+            <option value="none">No milestone</option>
+            <For each={props.data.milestones}>{(m) => <option value={m.id}>{m.name}</option>}</For>
+          </select>
+        </label>
+        <label>Group by
+          <select value={by()} onChange={(e) => setBy(e.currentTarget.value)}>
+            <option value="default">Open work first</option>
+            <option value="track">Track</option>
+            <option value="milestone">Milestone</option>
+          </select>
+        </label>
+        <Show when={filtered()}>
+          <button class="btn" onClick={() => { setStatus(""); setPriority(""); setMilestone(""); }}>Clear filters</button>
+        </Show>
+        <span class="muted small" role="status">{tasks().length} of {props.data.tasks.length}</span>
+      </div>
+      <For each={groups()} keyed={(g) => by() + g.id} fallback={<p class="muted">{filtered() ? "No matching tasks." : "No tasks yet."}</p>}>
         {(g) => (
-          <details class="box" open={!g().folded}>
+          <details class="box" open={!!filtered() || !g().folded}>
             <summary>
               <h2>{g().name}</h2> <span class="count">{g().tasks.length}</span>
             </summary>
@@ -107,10 +150,11 @@ function SharedView(props: { data: SharedProject }) {
               <For each={readerSort(g().tasks, order())} keyed={(t) => t.id}>
                 {(t) => (
                   <li>
-                    <button class="readerRow" onClick={() => select(t().id)} aria-haspopup="dialog">
+                    <button class="readerRow" onClick={() => setTrail([t().id])} aria-haspopup="dialog">
                       <TypeIcon type={t().type} />
                       <span class="key">{t().key}</span>
                       <span class="summary" title={t().summary}>{t().summary}</span>
+                      <span class="readerGate"><GateDiagram reader gate={sharedGate(t(), index())} /></span>
                       <span class={`lozenge st-${t().status}`}>{readerStatus(t().status)}</span>
                     </button>
                   </li>
@@ -120,15 +164,22 @@ function SharedView(props: { data: SharedProject }) {
           </details>
         )}
       </For>
+      <Show when={tasks().some((t) => sharedGate(t, index()))}><GateKey reader /></Show>
       <Show when={current()}>
-        {(task) => <Task task={task()} data={props.data} close={() => select("")} />}
+        {(task) => <Task task={task()} data={props.data} blockers={sharedBlockers(task(), index())}
+          open={(id) => setTrail([...trail(), id])}
+          back={trail().length > 1 ? () => setTrail(trail().slice(0, -1)) : undefined}
+          close={() => setTrail([])} />}
       </Show>
     </>
   );
 }
 
-function Task(props: { task: SharedTask; data: SharedProject; close: () => void }) {
+function Task(props: { task: SharedTask; data: SharedProject; blockers: SharedTask[]; open: (id: string) => void; back?: () => void; close: () => void }) {
   const t = () => props.task;
+  let blockers!: HTMLUListElement;
+  let checks!: HTMLUListElement;
+  const evidence = () => checked(t()).map((item) => item.state);
   let drawer!: HTMLDialogElement;
   onSettled(() => {
     drawer.showModal();
@@ -152,6 +203,7 @@ function Task(props: { task: SharedTask; data: SharedProject; close: () => void 
   return (
     <dialog ref={drawer} class="panel readerDrawer" aria-labelledby="readerTitle" onCancel={props.close}>
       <div class="readerHead">
+        <Show when={props.back}><button class="link" onClick={() => props.back?.()}>Back</button></Show>
         <strong>{t().key}</strong>
         <span class={`lozenge st-${t().status}`}>{readerStatus(t().status)}</span>
         <span class="spacer" />
@@ -167,7 +219,6 @@ function Task(props: { task: SharedTask; data: SharedProject; close: () => void 
               props.data.tracks.find((k) => k.id === t().trackId)?.name,
               props.data.milestones.find((m) => m.id === t().milestoneId)?.name,
               "Updated " + new Date(t().updatedAt).toLocaleString(),
-              t().blockedBy.length ? `Blocked by ${t().blockedBy.join(", ")}` : "",
               ...t().labels,
             ]
               .filter(Boolean)
@@ -176,18 +227,39 @@ function Task(props: { task: SharedTask; data: SharedProject; close: () => void 
           <Show when={t().description}>
             <Markdown text={t().description} />
           </Show>
+          <Show when={props.blockers.length}>
+            <h3>Blocked by</h3>
+            <div class="gated">
+              <ul ref={blockers}>
+                <For each={props.blockers} keyed={(b) => b.id}>
+                  {(b) => (
+                    <li>
+                      <button class="link readerBlock" onClick={() => props.open(b().id)}>
+                        {b().key} {b().summary}
+                      </button>{" "}
+                      <span class={`lozenge st-${b().status}`}>{readerStatus(b().status)}</span>
+                    </li>
+                  )}
+                </For>
+              </ul>
+              <GateJoin to="start" states={awaited(props.blockers).map((item) => item.state)} open={false} list={() => blockers} />
+            </div>
+          </Show>
           <Show when={t().doneWhen.length}>
             <h3>Done when</h3>
-            <ul>
-              <For each={t().doneWhen} keyed={false}>
-                {(c) => (
-                  <li>
-                    {c().evidence ? "✓" : "○"} {c().text}
-                    <Show when={c().evidence}>{(e) => <Markdown class="muted small" text={e()} />}</Show>
-                  </li>
-                )}
-              </For>
-            </ul>
+            <div class="gated">
+              <ul ref={checks}>
+                <For each={t().doneWhen} keyed={false}>
+                  {(c) => (
+                    <li>
+                      {c().evidence ? "✓" : "○"} {c().text}
+                      <Show when={c().evidence}>{(e) => <Markdown class="muted small" text={e()} />}</Show>
+                    </li>
+                  )}
+                </For>
+              </ul>
+              <GateJoin to="close" states={evidence()} open={evidence().every((s) => s === "in")} list={() => checks} />
+            </div>
           </Show>
           <Show when={t().links.length}>
             <h3>Links</h3>

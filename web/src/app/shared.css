@@ -16,7 +16,7 @@
 .sharedlist { list-style: none; margin: 8px 0 0; padding: 0; }
 .sharedlist > li { border-top: 1px solid var(--line); }
 /* The same widths in every row, so that keys and states line up. */
-.sharedlist .readerRow { display: grid; grid-template-columns: 18px 84px minmax(0, 1fr) 88px; align-items: center; gap: 8px; padding: 7px 0; list-style: none; }
+.sharedlist .readerRow { display: grid; grid-template-columns: 18px 84px minmax(0, 1fr) minmax(0, 130px) 88px; align-items: center; gap: 8px; padding: 7px 0; list-style: none; }
 .sharedlist .readerRow:hover { background: var(--hover); }
 .sharedlist .key { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .sharedlist .summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -24,7 +24,7 @@
 .sharedtask { padding: 2px 0 14px; display: grid; gap: 8px; }
 .sharedtask > * { min-width: 0; }
 .sharedtask h3 { margin: 4px 0 0; }
-.sharedtask > ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.sharedtask > ul, .sharedtask .gated ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
 .sharedtask .md .md, .sharedtask li .md { padding-left: 18px; }
 @media (max-width: 600px) {
   .sharedlist .readerRow { grid-template-columns: 18px minmax(0, 1fr) auto; min-height: 44px; row-gap: 0; }
@@ -36,3 +36,17 @@
 .readerDrawer::backdrop { background: rgb(0 0 0 / 32%); }
 .readerHead { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; background: var(--overlay); padding: 10px 0; z-index: 1; }
 .readerDrawer h2 { margin: 0; }
+
+.readerFilters { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
+.readerFilters label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); min-width: 0; flex: 1 1 130px; }
+.readerFilters select { width: 100%; min-width: 0; min-height: 38px; font-size: 16px; }
+.readerFilters > span { align-self: center; }
+.readerBlock { text-align: left; overflow-wrap: anywhere; white-space: normal; }
+
+.readerGate { justify-self: end; min-width: 0; max-width: 100%; }
+.sharedtask .gated li { padding: 6px 0; }
+@media (max-width: 600px) {
+  .readerGate { grid-area: 3 / 2 / auto / -1; justify-self: start; }
+  .readerGate:empty { display: none; }
+  .readerRow > .lozenge { grid-area: 1 / 3; }
+}
