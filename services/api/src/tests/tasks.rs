@@ -732,3 +732,49 @@ async fn a_claim_lapses_after_an_hour_with_nothing_on_the_task() {
         "a lapsed claim needs no takeover: {r}"
     );
 }
+
+#[tokio::test]
+async fn related_work_fast_follow_is_optional_and_reversible() {
+    let Some((c, t, s)) = mcp_client().await else {
+        return;
+    };
+    let a = call!(c,t,s,"capture",{"text":"Sign","project":"TIDE"});
+    let b = call!(c,t,s,"capture",{"text":"Report","project":"TIDE"});
+    let other = call!(c,t,s,"capture",{"text":"Other","project":"BOOK"});
+    for bad in [&a, &other] {
+        assert!(
+            tool(
+                &c.app,
+                &t,
+                &s,
+                "fast_follow",
+                json!({"task":a["key"],"after":bad["key"]})
+            )
+            .await
+            .0
+        );
+    }
+    for _ in 0..2 {
+        call!(c,t,s,"fast_follow",{"task":b["key"],"after":a["key"]});
+    }
+    let next = session(&c, &t, "second").await;
+    let item = call!(c,t,next,"get",{"task":b["key"]});
+    assert_eq!(item["fastFollows"].as_array().unwrap().len(), 1);
+    assert_eq!(item["fastFollows"][0]["direction"], "after");
+    assert_eq!(item["blockedBy"], json!([]));
+    let ready = call!(c,t,next,"whats_next",{"project":"TIDE","limit":50});
+    let found = ready["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["key"] == b["key"])
+        .unwrap();
+    assert_eq!(found["related"][0]["evidence"][0]["reason"], "after");
+    for _ in 0..2 {
+        call!(c,t,next,"fast_follow",{"task":b["key"],"after":a["key"],"on":false});
+    }
+    assert_eq!(
+        call!(c,t,next,"get",{"task":a["key"]})["fastFollows"],
+        json!([])
+    );
+}

@@ -46,7 +46,8 @@ Home afterwards. The decision and the photo book are gone from it:
 
 ### stephen-plan-day
 
-At most three Must and three Stretch, starting with what slipped.
+At most three Must and three Stretch. The skill checks for related tickets before ranking them.
+The built-in `plan-my-day` prompt follows the same instructions. Approving Today leaves scope unchanged.
 
 > **You:** plan my day
 >
@@ -56,7 +57,9 @@ At most three Must and three Stretch, starting with what slipped.
 >
 > **Agent:** **Must:** TIDE-1, because the release waits for it (carried 2 days). TIDE-3, the builds themselves.
 >
-> **Stretch:** TIDE-6, the release test plan. RECIPE-3, keep or shelve the recipe agent.
+> **Stretch:** RECIPE-3, keep or shelve the recipe agent.
+>
+> **Fast follow:** TIDE-6 waits for the TIDE-3 builds. Keep the release test separate until the builds pass.
 >
 > Save it?
 >
@@ -86,7 +89,7 @@ The next session that takes the task sees your answer:
 
 ### stephen-checkin
 
-The start of a session. The agent finds the project by its repository, reads the brief and rules, and picks a task with you.
+At check-in, the agent reads saved handoffs and checks each claim before starting shared work. The agent finds the project by its repository, reads the brief and rules, and picks a task with you.
 
 > **You:** check in
 >
@@ -130,7 +133,7 @@ If a check fails, the task stays open and it tells you which. If only you can ch
 
 ### stephen-wrap-up
 
-The end of a session. The log, links and next step go into Stephen, so the next session can start cold.
+For a shared PR the agent checks each link and records what remains on each task. The log, links and next step go into Stephen, so the next session can start cold.
 
 > **You:** wrap up
 >

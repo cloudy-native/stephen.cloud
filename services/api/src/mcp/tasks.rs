@@ -115,7 +115,8 @@ pub async fn start(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
     let id = task_of(app, call, a).await?;
     let take_over = a["takeOver"].as_bool().unwrap_or(false);
     // Gone once this session has it.
-    let answered = pivot::issue_detail(db, ctx, id).await?["answered"].clone();
+    let mut detail = pivot::issue_detail(db, ctx, id).await?;
+    let answered = detail["answered"].take();
     let s = match repo::start_issue(db, ctx, id, take_over).await? {
         Ok(started) => started,
         Err(repo::Held(holder)) => return Err(Error::Conflict(taken(&holder))),
@@ -124,6 +125,7 @@ pub async fn start(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
     if answered.is_object() {
         r["answered"] = answered;
     }
+    r["fastFollows"] = detail["fastFollows"].take();
     r["claimed"] = json!(s.claimed);
     if !s.claimed {
         r["warning"] = json!(
@@ -183,6 +185,7 @@ pub fn link_tool() -> Value {
             "kind": { "type": "string", "enum": ["pr", "commit", "branch", "doc", "deploy", "url"] },
             "url": s("URL (or commit hash)"),
             "title": s("Short title"),
+            "fixes": { "type": "boolean", "description": "For PRs, false makes this link reference-only. New links default to true." },
         }),
         &["task", "url"],
         false,
@@ -195,13 +198,18 @@ pub async fn link(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
     let id = task_of(app, call, a).await?;
     let url = need(a, "url")?;
     let kind = arg(a, "kind").unwrap_or_else(|| guess_kind(url));
-    pivot::add_ref(
-                db,
-                ctx,
-                id,
-                &json!({ "kind": kind, "url": url, "title": arg(a, "title").unwrap_or(""), "sessionId": call.session }),
-            )
-            .await
+    if let Some(flag) = a.get("fixes")
+        && (kind != "pr" || !flag.is_boolean())
+    {
+        return Err(Error::BadRequest(
+            "fixes must be a boolean on a PR link".into(),
+        ));
+    }
+    let body = json!({
+        "kind":kind, "url":url, "fixes":a["fixes"],
+        "title":arg(a,"title").unwrap_or(""), "sessionId":call.session
+    });
+    pivot::add_ref(db, ctx, id, &body).await
 }
 
 pub fn needs_you_tool() -> Value {

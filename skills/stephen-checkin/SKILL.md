@@ -31,6 +31,10 @@ project rule wins where the two differ.
 
 ## 3. Pick the work
 
+Inspect `handoffs` on Today, Doing and the next ready tasks. Mention an agreed shared PR or fast follow
+alongside its task and last next step. `after` means this task follows the named one, `next` means the
+named task follows this one. Neither changes readiness. A match in `related` alone is only a suggestion.
+
 First see how the PRs of the Doing tasks stand. `doing[].prStatus` says so when GitHub is connected to Stephen (`state`, `checks`,
 `threads`: unresolved review threads).
 For a URL in `prs` that it lacks, use your own GitHub access, such as `gh pr view <url> --json state`, or skip it if you have none.
@@ -47,7 +51,9 @@ Tell the human in six lines at most:
 
 Then ask: **"Pick one of these, continue the Doing task, or something else?"**
 
-- If they pick a task: `get` it, read its Done-when checks, then `start` it.
+- If they pick a task: `get` it, check blockers, the work log and Done-when checks, then `start` it.
+  For an approved shared PR, repeat the check and start for each task before editing it. A claim on one
+  never grants another. If a claim fails, stop that part of the work and name the holder. Leave fast follows alone.
   If `start` fails because another agent's session holds the task, tell the human who, and since when, and ask. Only if
   they say to take it over, call `start` again with `takeOver: true`. If it returns `answered`, follow the answer.
 - If they describe new work: `capture` it first (with Done-when checks if they gave any), then `start` it.
