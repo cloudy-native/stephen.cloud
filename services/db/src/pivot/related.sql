@@ -16,6 +16,10 @@ WITH seeds AS (
   SELECT s.id, l.to_id, 'blocks', NULL FROM seeds s JOIN issue_links l ON l.from_id = s.id WHERE l.kind = 'blocks'
   UNION ALL
   SELECT s.id, l.from_id, 'blockedBy', NULL FROM seeds s JOIN issue_links l ON l.to_id = s.id WHERE l.kind = 'blocks'
+  UNION ALL
+  SELECT s.id, l.to_id, 'next', NULL FROM seeds s JOIN issue_links l ON l.from_id = s.id WHERE l.kind = 'fast_follow'
+  UNION ALL
+  SELECT s.id, l.from_id, 'after', NULL FROM seeds s JOIN issue_links l ON l.to_id = s.id WHERE l.kind = 'fast_follow'
 ), pairs AS (
   SELECT s.key AS src, i.id, i.key, jsonb_agg(DISTINCT jsonb_build_object('reason', e.reason, 'link', e.evidence)) AS evidence
   FROM seeds s JOIN evidence e ON e.id = s.id

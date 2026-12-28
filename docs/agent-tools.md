@@ -22,7 +22,8 @@ app, for a message to you or a pull request description.
 | `capture` ✎ | A task or bug from one sentence (with optional Done-when checks, track, milestone, `priority`, `links` to attach and the task keys it is `blockedBy`), or a new idea (`kind: "spark"`). It files everything or nothing. |
 | `start` ✎ | Move a task to Doing and claim it for this session. Returns your answer if you gave one. Fails, naming who, if another agent's session holds it; `takeOver: true` takes it, only when you say so. A claim lapses when its session wraps up or goes an hour without touching the task. |
 | `log` ✎ | Work-log entry: `did`, `found`, `next`. |
-| `link` ✎ / `unlink` ✎ | Attach or remove a PR, commit, branch, doc, deploy or URL. |
+| `link` ✎ / `unlink` ✎ | Attach or remove a PR, commit, branch, doc, deploy or URL. For a shared PR call `link` separately on each approved ticket with `fixes: true`. For context use `fixes: false`. Omission keeps an existing choice and defaults to true on new PR links. |
+| `fast_follow` ✎ | With `task: "TIDE-2", after: "TIDE-1"`, suggest TIDE-2 after TIDE-1 without blocking it. Repeat with `on: false` to remove. Both must belong to the same project. On `get`, `fastFollows` shows the other task with direction `next` or `after`. |
 | `needs_you` ✎ | Hand a step to the human, with `where` it happens (a device, an account, or "Decide"). For a decision, 2 to 4 `choices` become buttons on Home. You get a [notification](devices.md#get-a-notification-when-an-agent-needs-you) if you turned them on. |
 | `answer` ✎ | Record what you told the agent about a step: done, or what you decided. The task goes back to Ready with your answer. |
 | `verify` ✎ | Record evidence for Done-when checks; moves the task to Verify, or on to Done with `close: true` once every check has evidence. |
@@ -60,7 +61,7 @@ Log entries, links and other changes made in a session are listed under that ses
 
 ### Related work
 
-On reads, `whats_next` and `plan_day` add `related` to each item. Up to three open tasks in the same project appear, ranked by evidence count and then key. Each includes its status, a live `claim` (agent, branch and device) or null, and `evidence` with a reason and optional link. Reasons are `pr`, `run` (same repository and run), `blocks` (this item blocks the match) and `blockedBy` (the reverse). A match can be blocked. Check it before starting.
+On reads, `whats_next` and `plan_day` add `related` to each item. Up to three open tasks in the same project appear, ranked by evidence count and then key. Each includes its status, a live `claim` (agent, branch and device) or null, and `evidence` with a reason and optional link. Reasons are `pr`, `run` (same repository and run), `blocks` (this item blocks the match) `blockedBy` (the reverse), `next` and `after` (fast follows). A match can be blocked. Check it before starting.
 
 An empty list means no matches. If the lookup fails or exceeds three seconds the original plan comes back with `relatedIncomplete: true`. Older servers omit both fields. A read-only token can use `whats_next`. The existing `plan_day` tool still needs write access because it carries items forward.
 
