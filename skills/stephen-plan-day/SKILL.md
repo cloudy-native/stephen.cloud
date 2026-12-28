@@ -52,8 +52,13 @@ Show the plan as two short lists with keys. Say in one line why each Must is a M
 Ask for separate approval for changes to scope. If the person only approves Today, leave related tickets
 untouched. Dismiss a declined pair for this session. Do not claim work while planning.
 
+For an explicitly approved fast follow, call `fast_follow` with the later ticket as `task` and the earlier
+one as `after`. For an approved shared PR, use `link` with `fixes: true` on each task the change fixes.
+If the PR does not exist yet, record the agreed keys and next action with `log` on the first task.
+On older servers without these tools, report what remains unsaved. Never substitute a block for a preference.
+If one write fails, read back what succeeded with `get` and retry only missing changes. Report partial saves.
 
 When the human agrees (or edits), call `plan_day` with the full `items` list in order, `slot` `must` or `stretch`.
 The call replaces the plan, so include items that stay.
 
-Reply with the saved Must list only.
+Reply with the saved Must list and any outstanding changes that failed to save.

@@ -27,7 +27,7 @@ pub fn prompt_get(params: &Value) -> db::Result<Value> {
             let (_, instructions) = skill.split_once("\n---\n").expect("skill front matter");
             format!("Plan my day.\n{}", instructions.trim())
         }
-        "wrap-up" => "Wrap up this session. For each task you touched: `log` what you did, found and what is next; `link` PRs and commits; record outputs with `artifact`; hand anything only I can do to `needs_you` with where it happens. Then call `wrap_up` with a two-line summary, the session cost if you know it, and a proposed plan for tomorrow.".to_owned(),
+        "wrap-up" => "Wrap up this session. For each task you touched: `log` what you did, found and what is next; `link` PRs and commits; check saved handoffs, link a shared PR on each approved fixing task with fixes true and use fixes false for context only. Keep fast follows separate and record remaining checks per ticket. Record outputs with `artifact`; hand anything only I can do to `needs_you` with where it happens. Then call `wrap_up` with a two-line summary, the session cost if you know it, and a proposed plan for tomorrow.".to_owned(),
         "triage-ideas" => "Triage my ideas. Call `projects` with stage spark and ask me about each one: start exploring (`project_stage` exploring), fold into another project (`merge_projects`), or let it go (`project_stage` abandoned with a one-line reason).".to_owned(),
         "revive-project" => {
             let p = params["arguments"]["project"].as_str().unwrap_or("the project");

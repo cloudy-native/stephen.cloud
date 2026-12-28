@@ -28,7 +28,7 @@ pub fn plan_day_tool() -> Value {
     tool(
         "plan_day",
         "Plan the day",
-        "Read today's plan (Must and Stretch, with carry-over counts), with related tickets on reads, or replace it with items in order.",
+        "Read today’s Must and Stretch with carry-overs, related tickets and saved handoffs, or replace the plan in order.",
         json!({
             "day": s("YYYY-MM-DD; default today in the human's time zone"),
             "items": { "type": "array", "items": { "type": "object", "properties": {
