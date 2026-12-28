@@ -8,7 +8,7 @@
 .shared h1 { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
 .shared > p { margin: 0; }
 .shared a { color: light-dark(var(--accent), #91a7ff); overflow-wrap: anywhere; }
-.shared footer { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.shared > footer { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .shared .sharednote { padding: 25vh 0; text-align: center; }
 .shared summary { cursor: pointer; }
 .shared .box > summary h2 { display: inline; }
@@ -37,10 +37,6 @@
 .readerHead { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; background: var(--overlay); padding: 10px 0; z-index: 1; }
 .readerDrawer h2 { margin: 0; }
 
-.readerFilters { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
-.readerFilters label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); min-width: 0; flex: 1 1 130px; }
-.readerFilters select { width: 100%; min-width: 0; min-height: 38px; font-size: 16px; }
-.readerFilters > span { align-self: center; }
 .readerBlock { text-align: left; overflow-wrap: anywhere; white-space: normal; }
 
 .readerGate { justify-self: end; min-width: 0; max-width: 100%; }
@@ -51,12 +47,14 @@
   .readerRow > .lozenge { grid-area: 1 / 3; }
 }
 
-.readerSwitch { display: flex; gap: 4px; }
-.readerSwitch [aria-pressed=true] { background: var(--accent); color: white; }
 .shared:has(.readerBoard) { max-width: 1560px; }
-.readerBoard { display: flex; gap: 12px; overflow-x: auto; padding: 12px 2px; scroll-snap-type: x proximity; }
-.readerLane { flex: 1 0 min(212px, 85%); min-width: 0; display: grid; align-content: start; gap: 8px; scroll-snap-align: start; }
-.readerLane h3 { display: flex; align-items: center; gap: 6px; margin: 0; }
-.readerLane .bcard { cursor: pointer; text-align: left; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
-.readerLane .bcard:is(:hover, :focus-visible) { border-color: var(--accent); }
-.readerCardKey { display: flex; align-items: center; gap: 6px; color: var(--card-muted); font-size: 12px; }
+.readerBoard .board { padding: 0; overflow: visible; }
+.readerBoard .lanehead::before { content: "▸"; color: var(--muted); }
+.readerBoard .lane[open] > .lanehead::before { content: "▾"; }
+.readerBoard .bcard { cursor: pointer; text-align: left; grid-template-columns: minmax(0, 1fr); }
+.readerBoard .bcard footer { flex-wrap: wrap; }
+.readerBoard .bcard footer .key { white-space: normal; overflow-wrap: anywhere; }
+.readerBoard .colheads header { flex-wrap: wrap; min-width: 0; overflow-wrap: anywhere; }
+@container (width > 600px) {
+  .readerBoard :is(.lanecols, .colheads) { grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); }
+}

@@ -11,7 +11,7 @@ import { Markdown } from "./Markdown";
 import { DoneButton } from "./DoneButton";
 import { MilestoneNote, shortDate } from "./Milestones";
 import { Step } from "./Step";
-import { Avatar, CopyButton, Icon, MenuItems, PrNotes, PrPill, relTime, StatusPill, TypeIcon } from "./bits";
+import { ClosePanel, Avatar, CopyButton, Icon, MenuItems, PrNotes, PrPill, relTime, StatusPill, TypeIcon } from "./bits";
 import {
   addBuild,
   addComment,
@@ -118,9 +118,7 @@ export function IssuePanel(props: { id: string }) {
                 </MenuItems>
               </Show>
             </span>
-            <button class="ghost iconbtn" title="Close (Esc)" aria-label="Close" onClick={closePanel}>
-              <Icon name="close" size={18} />
-            </button>
+            <ClosePanel close={closePanel} />
           </header>
           <textarea
             ref={summaryEl}

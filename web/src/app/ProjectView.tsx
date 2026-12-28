@@ -10,7 +10,7 @@ import { ARTIFACT_KINDS, FLOW, isOpen, PLACE_KINDS, PLACE_LABEL, STAGE_LABEL, ST
 import { DoneButton } from "./DoneButton";
 import { GateKey } from "./Gates";
 import { anyGate, GateMark } from "./WorkspaceGates";
-import { badgeError, BadgeEditor, Icon, PriorityIcon, ProjBadge, relDay, relTime, StagePill, StatusPill, TypeIcon } from "./bits";
+import { ProjectTabs, badgeError, BadgeEditor, Icon, PriorityIcon, ProjBadge, relDay, relTime, StagePill, StatusPill, TypeIcon } from "./bits";
 import { Changes } from "./Changes";
 import { ExportButtons } from "./Export";
 import { Shares } from "./Shares";
@@ -68,15 +68,11 @@ export function ProjectView(props: { project: Project }) {
           <StagePill stage={p().stage} /> <span class="muted small">since {relDay(p().stageAt, today())}</span>
         </button>
         <span class="spacer" />
-        <nav class="seg" aria-label="Project view">
-          <For each={[["work", "Tasks"], ["board", "Board"], ["history", "History"], ["about", "Project"]] as const}>
-            {([t, label]) => (
-              <button class={{ on: tab() === t }} onClick={() => openProject(p().id, t)}>
-                {label}
-              </button>
-            )}
-          </For>
-        </nav>
+        <ProjectTabs
+          tabs={[["work", "Tasks"], ["board", "Board"], ["history", "History"], ["about", "Project"]] as const}
+          active={tab()}
+          open={(t) => openProject(p().id, t)}
+        />
       </header>
       <Show when={p().stageNote && ["paused", "abandoned", "retired"].includes(p().stage)}>
         <p class="stagenote">

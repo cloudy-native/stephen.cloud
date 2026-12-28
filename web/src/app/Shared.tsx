@@ -9,7 +9,7 @@ import type { SharedProject, SharedTask } from "../data/types";
 import { createApiCaller } from "../data/http";
 import { readerSort } from "../data/readerSort";
 import { Logo } from "../Logo";
-import { ProjBadge, StagePill, TypeIcon } from "./bits";
+import { ClosePanel, ProjectTabs, PriorityIcon, ProjBadge, StagePill, TypeIcon } from "./bits";
 import { Markdown } from "./Markdown";
 import "./app.css";
 import "./pivot.css";
@@ -95,19 +95,8 @@ function SharedView(props: { data: SharedProject }) {
         <h1>{p().name}</h1>
         <StagePill stage={p().stage} />
         <span class="spacer" />
-        <div class="readerSwitch" role="group" aria-label="View">
-          <button class="btn" aria-pressed={board() ? "false" : "true"} onClick={() => setBoard(false)}>List</button>
-          <button class="btn" aria-pressed={board() ? "true" : "false"} onClick={() => setBoard(true)}>Board</button>
-        </div>
-        <label class="small">Sort by{" "}
-          <select value={order()} onChange={(e) => setOrder(e.currentTarget.value)}>
-            <option value="default">Default order</option>
-            <option value="priority">Priority, highest first</option>
-            <option value="status">Status</option>
-            <option value="title">Title, A–Z</option>
-            <option value="updated">Recently updated</option>
-          </select>
-        </label>
+        <ProjectTabs tabs={[["work", "Tasks"], ["board", "Board"]] as const}
+          active={board() ? "board" : "work"} open={(tab) => setBoard(tab === "board")} />
         <span class="muted small">Read only</span>
       </header>
       <Show when={milestones().length}>
@@ -115,45 +104,44 @@ function SharedView(props: { data: SharedProject }) {
           Next: {milestones().map((m) => (m.due ? `${m.name} (${m.due})` : m.name)).join(" · ")}
         </p>
       </Show>
-      <div class="readerFilters" role="group" aria-label="Filter tasks">
-        <label>Status
-          <select value={status()} onChange={(e) => setStatus(e.currentTarget.value)}>
-            <option value="">All statuses</option>
-            <For each={STATUSES}>{(s) => <option value={s}>{readerStatus(s)}</option>}</For>
-          </select>
-        </label>
-        <label>Priority
-          <select value={priority()} onChange={(e) => setPriority(e.currentTarget.value)}>
-            <option value="">All priorities</option>
-            <For each={PRIORITIES}>{(p) => <option value={p}>{p[0]!.toUpperCase() + p.slice(1)}</option>}</For>
-          </select>
-        </label>
-        <label>Milestone
-          <select value={milestone()} onChange={(e) => setMilestone(e.currentTarget.value)}>
-            <option value="">All milestones</option>
-            <option value="none">No milestone</option>
-            <For each={props.data.milestones}>{(m) => <option value={m.id}>{m.name}</option>}</For>
-          </select>
-        </label>
-        <label>Group by
-          <select value={by()} onChange={(e) => setBy(e.currentTarget.value)}>
-            <option value="default">Open work first</option>
-            <option value="track">Track</option>
-            <option value="milestone">Milestone</option>
-          </select>
-        </label>
+      <div class="filters" role="group" aria-label="Filter tasks">
+        <select class={{ on: !!status() }} aria-label="Status" value={status()} onChange={(e) => setStatus(e.currentTarget.value)}>
+          <option value="">All statuses</option>
+          <For each={STATUSES}>{(s) => <option value={s}>{readerStatus(s)}</option>}</For>
+        </select>
+        <select class={{ on: !!priority() }} aria-label="Priority" value={priority()} onChange={(e) => setPriority(e.currentTarget.value)}>
+          <option value="">All priorities</option>
+          <For each={PRIORITIES}>{(p) => <option value={p}>{p[0]!.toUpperCase() + p.slice(1)}</option>}</For>
+        </select>
+        <select class={{ on: !!milestone() }} aria-label="Milestone" value={milestone()} onChange={(e) => setMilestone(e.currentTarget.value)}>
+          <option value="">All milestones</option>
+          <option value="none">No milestone</option>
+          <For each={props.data.milestones}>{(m) => <option value={m.id}>{m.name}</option>}</For>
+        </select>
+        <select class="groupby" aria-label="Group by" value={by()} onChange={(e) => setBy(e.currentTarget.value)}>
+          <option value="default">Open work first</option>
+          <option value="track">By track</option>
+          <option value="milestone">By milestone</option>
+        </select>
+        <select aria-label="Sort by" value={order()} onChange={(e) => setOrder(e.currentTarget.value)}>
+          <option value="default">Default order</option>
+          <option value="priority">Priority, highest first</option>
+          <option value="status">Status</option>
+          <option value="title">Title, A–Z</option>
+          <option value="updated">Recently updated</option>
+        </select>
         <Show when={filtered()}>
-          <button class="btn" onClick={() => { setStatus(""); setPriority(""); setMilestone(""); }}>Clear filters</button>
+          <button class="link small" onClick={() => { setStatus(""); setPriority(""); setMilestone(""); }}>Clear filters</button>
         </Show>
         <span class="muted small" role="status">{tasks().length} of {props.data.tasks.length}</span>
       </div>
-      <For each={groups()} keyed={(g) => by() + g.id} fallback={<p class="muted">{filtered() ? "No matching tasks." : "No tasks yet."}</p>}>
-        {(g) => (
-          <details class="box" open={board() || !!filtered() || !g().folded}>
-            <summary>
-              <h2>{g().name}</h2> <span class="count">{g().tasks.length}</span>
-            </summary>
-            <Show when={board()} fallback={
+      <Show when={board()} fallback={
+        <For each={groups()} keyed={(g) => by() + g.id} fallback={<p class="muted">{filtered() ? "No matching tasks." : "No tasks yet."}</p>}>
+          {(g) => (
+            <details class="box" open={!!filtered() || !g().folded}>
+              <summary>
+                <h2>{g().name}</h2> <span class="count">{g().tasks.length}</span>
+              </summary>
               <ul class="sharedlist">
                 <For each={readerSort(g().tasks, order())} keyed={(t) => t.id}>
                   {(t) => (
@@ -169,32 +157,55 @@ function SharedView(props: { data: SharedProject }) {
                   )}
                 </For>
               </ul>
-            }>
-              <div class="readerBoard" role="region" aria-label={g().name} tabindex="0">
-                <For each={boardCells(readerSort(g().tasks, order()), columns())} keyed={(c) => c.status}>
-                  {(cell) => (
-                    <section class="readerLane">
-                      <h3>
-                        <span class={`lozenge st-${cell().status}`}>{readerStatus(cell().status)}</span>
-                        <span class="count">{cell().tasks.length}</span>
-                      </h3>
-                      <For each={cell().tasks} keyed={(t) => t.id}>
-                        {(t) => (
-                          <button class="bcard" aria-haspopup="dialog" draggable="false" onClick={() => setTrail([t().id])}>
-                            <span class="readerCardKey"><TypeIcon type={t().type} /> {t().key} · {t().priority}</span>
-                            <span>{t().summary}</span>
-                            <GateDiagram reader gate={sharedGate(t(), index())} />
-                          </button>
-                        )}
-                      </For>
-                    </section>
-                  )}
-                </For>
-              </div>
-            </Show>
-          </details>
-        )}
-      </For>
+            </details>
+          )}
+        </For>
+      }>
+        <div class="boardwrap readerBoard">
+          <div class="board grouped" style={{ "--columns": columns().length }}>
+            <div class="colheads">
+              <For each={columns()}>
+                {(status) => (
+                  <header class={`sh-${status}`}>
+                    {readerStatus(status)} <span class="count">{tasks().filter((t) => t.status === status).length}</span>
+                  </header>
+                )}
+              </For>
+            </div>
+            <For each={groups()} keyed={(g) => by() + g.id} fallback={<p class="muted">No matching tasks.</p>}>
+              {(g) => (
+                <details class="lane" open>
+                  <summary class="lanehead"><b class="ellipsis">{g().name}</b> <span class="count">{g().tasks.length}</span></summary>
+                  <div class="lanecols">
+                    <For each={boardCells(readerSort(g().tasks, order()), columns())} keyed={(c) => c.status}>
+                      {(cell) => (
+                        <div class={{ col: true, nocards: !cell().tasks.length }} data-status={readerStatus(cell().status)}>
+                          <div class="colbody">
+                            <For each={cell().tasks} keyed={(t) => t.id}>
+                              {(t) => (
+                                <button class="bcard" aria-haspopup="dialog" draggable="false" onClick={() => setTrail([t().id])}>
+                                  <p>{t().summary}</p>
+                                  <GateDiagram reader gate={sharedGate(t(), index())} />
+                                  <footer>
+                                    <TypeIcon type={t().type} />
+                                    <span class="key">{t().key}</span>
+                                    <span class="spacer" />
+                                    <PriorityIcon priority={t().priority} />
+                                  </footer>
+                                </button>
+                              )}
+                            </For>
+                          </div>
+                        </div>
+                      )}
+                    </For>
+                  </div>
+                </details>
+              )}
+            </For>
+          </div>
+        </div>
+      </Show>
       <Show when={tasks().some((t) => sharedGate(t, index()))}><GateKey reader /></Show>
       <Show when={current()}>
         {(task) => <Task task={task()} data={props.data} blockers={sharedBlockers(task(), index())}
@@ -239,7 +250,7 @@ function Task(props: { task: SharedTask; data: SharedProject; blockers: SharedTa
         <span class={`lozenge st-${t().status}`}>{readerStatus(t().status)}</span>
         <span class="spacer" />
         <span class="muted small">Read only</span>
-        <button class="btn" onClick={props.close}>Close</button>
+        <ClosePanel close={props.close} />
       </div>
       <h2 id="readerTitle">{t().summary}</h2>
         <div class="sharedtask">
