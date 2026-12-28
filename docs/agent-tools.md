@@ -102,6 +102,17 @@ Add `--json` for the server's reply as JSON. Errors go to standard error and say
 worked, 1 when Stephen refused or couldn't be reached, and 2 for wrong usage or settings. In CI, keep the token in the CI's
 secrets. For anything else, use MCP or [curl](#try-it-with-curl).
 
+### Codex planning recovery
+
+The website installs a single Markdown file per skill. To add the optional fallback from a
+Stephen checkout, copy `cli/read-plan.mjs` into `~/.agents/skills/stephen-plan-day/` after
+installing the skill. Run it with Node 20+ and a signed-in Codex CLI configured with
+the server name `pivot`. It uses the experimental Codex app-server API.
+
+If tools are missing, the helper waits for discovery in a fresh ephemeral thread for up to
+60 seconds overall. It requests each planning result once and never supplies plan items.
+A failed call stops the run. Check the connection before continuing.
+
 ## Try it with curl
 
 Useful for checking a token or scripting (for everyday work there is [a command](#the-command-line)). Keep the session id from `initialize` and send it back:

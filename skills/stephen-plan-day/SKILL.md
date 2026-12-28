@@ -9,6 +9,12 @@ A day plan is small on purpose: at most 3 Must and 3 Stretch.
 
 ## 1. Read
 
+In Codex, if Stephen tools are missing at startup before any reads, use the optional
+`node ~/.agents/skills/stephen-plan-day/read-plan.mjs` helper if installed. It waits for
+the configured `pivot` server in a fresh client and returns all three results below.
+Use those results directly. If unavailable, report the connection problem and label
+any browser results separately. Never replay a failed save. Check the saved plan first.
+
 1. `plan_day` (no items): today's plan and each item's `carried` count.
 2. `standup`: what needs the human, projects that are stale or waking, and `human`, how they like to work. Let their
    priorities and work style shape the proposal.
