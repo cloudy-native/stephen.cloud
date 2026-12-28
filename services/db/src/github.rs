@@ -294,13 +294,13 @@ pub async fn save(db: &Db, ws: Uuid, f: &Found) -> Result<bool> {
                 "UPDATE issues i SET status = 'verify', updated_at = now()
                  WHERE i.status IN ('ready', 'doing')
                    AND EXISTS (SELECT 1 FROM issue_refs r JOIN github_prs g ON g.ref = pr_ref(r.url), github_connections c
-                     WHERE r.issue_id = i.id AND g.state = 'merged' AND NOT g.applied
+                     WHERE r.issue_id = i.id AND r.fixes IS NOT FALSE AND g.state = 'merged' AND NOT g.applied
                        AND g.merged_at > i.created_at
                        AND (g.merged_at > c.created_at OR (i.status = 'doing' AND NOT EXISTS (SELECT 1 FROM changes h
                          WHERE h.issue_id = i.id AND h.kind = 'task' AND h.at > g.merged_at
                            AND h.fields @> '[{\"field\": \"status\", \"to\": \"doing\"}]'))))
                    AND NOT EXISTS (SELECT 1 FROM issue_refs r JOIN github_prs g ON g.ref = pr_ref(r.url)
-                     WHERE r.issue_id = i.id AND g.state IN ('open', 'draft'))",
+                     WHERE r.issue_id = i.id AND r.fixes IS NOT FALSE AND g.state IN ('open', 'draft'))",
                 &[],
             )
             .await?;
@@ -313,7 +313,7 @@ pub async fn save(db: &Db, ws: Uuid, f: &Found) -> Result<bool> {
         // Not before it is on a task: agents often link one after merging it.
         tx.exec(
             "UPDATE github_prs g SET applied = true
-             WHERE g.state = 'merged' AND NOT g.applied AND EXISTS (SELECT 1 FROM issue_refs r WHERE pr_ref(r.url) = g.ref)",
+             WHERE g.state = 'merged' AND NOT g.applied AND EXISTS (SELECT 1 FROM issue_refs r WHERE r.fixes IS NOT FALSE AND pr_ref(r.url) = g.ref)",
             &[],
         )
         .await?;

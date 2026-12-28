@@ -48,6 +48,7 @@ sequenceDiagram
   the last 10 releases only of a repository whose project has an open [milestone](milestones.md) without one, and [security alerts](alerts.md) once a day or when there is news about them. It keeps those on a task and those that wait for you.
 - **Links by key.** A task's key in a pull request's title or branch links it, if the task's project has that repository. The
   description isn't searched, since those mention other tasks. A link you remove stays removed (`github_links`).
+- **Reference links** have `issue_refs.fixes = false`. They keep their visible PR status, but stay out of the Doing PR lists and merge decisions. Older links keep the previous behavior.
 - **Moving to Verify** takes a merge after the task was made, on a task in Ready or Doing, with no other linked pull request
   open. Each merge counts once, so a task you take back to Doing stays there. History says GitHub did it. Done-when checks
   are left alone.

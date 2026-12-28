@@ -663,3 +663,33 @@ async fn an_old_place_and_a_lost_repository_stop_nothing() {
         "the place stays"
     );
 }
+
+#[tokio::test]
+async fn related_work_one_pr_can_fix_two_tasks_and_reference_another() {
+    let Some(e) = env().await else { return };
+    let (one, a) = e.task("doing").await;
+    let (two, b) = e.task("doing").await;
+    let (three, other) = e.task("doing").await;
+    e.put(17, pull(17, "Signing", "feature"));
+    e.connect().await;
+    let c = &e.c;
+    let (_, v) = c
+        .call("POST", "/api/tokens", Some(json!({"name":"test"})))
+        .await;
+    let t = v["token"].as_str().unwrap();
+    let s = session(c, t, "test").await;
+    let url = "https://github.com/me/app/pull/17";
+    for key in [a, b] {
+        call!(c,t,s,"link",{"task":key,"url":url,"fixes":true});
+    }
+    call!(c,t,s,"link",{"task":other,"url":url,"fixes":false});
+    let r = call!(c,t,s,"link",{"task":other,"url":url});
+    assert_eq!(r["fixes"], false);
+    e.merge(17, LATER);
+    e.read().await;
+    assert_eq!(e.get(&one).await["status"], "verify");
+    assert_eq!(e.get(&two).await["status"], "verify");
+    let unchanged = e.get(&three).await;
+    assert_eq!(unchanged["status"], "doing");
+    assert_eq!(unchanged["refs"].as_array().unwrap().len(), 1);
+}

@@ -578,7 +578,7 @@ function Links(props: { issue: Issue }) {
         <For each={extra()?.refs ?? []}>
           {(r) => (
             <li>
-              <span class="kind">{r.kind}</span>
+              <span class="kind">{r.fixes === false ? "reference" : r.kind}</span>
               <a href={r.url} target="_blank" rel="noopener noreferrer" class="ellipsis" title={r.title ? `${r.title}\n${r.url}` : r.url}>
                 {r.title || prName(r.url) || r.url}
               </a>
@@ -591,6 +591,17 @@ function Links(props: { issue: Issue }) {
               <button class="link muted" aria-label={`Remove link ${r.title || r.url}`} title="Remove link" onClick={() => removeRef(props.issue.id, { ...r })}>
                 ×
               </button>
+            </li>
+          )}
+        </For>
+        <For each={extra()?.fastFollows ?? []}>
+          {(f) => (
+            <li>
+              <span class="kind">{f.direction === "next" ? "follow-up" : "follows"}</span>
+              <button class="link ellipsis" title={f.summary} onClick={() => openIssue(f.id)}>
+                {f.key} {f.summary}
+              </button>
+              <StatusPill status={f.status} />
             </li>
           )}
         </For>
