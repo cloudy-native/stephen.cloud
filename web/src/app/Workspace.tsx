@@ -1,3 +1,4 @@
+import { BuildNotice } from "./BuildNotice";
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, lazy, Loading, Match, onSettled, Show, Switch } from "solid-js";
 import { canReset } from "../data/backend";
@@ -245,17 +246,7 @@ export function Workspace(props: WorkspaceProps) {
         <Show when={overlay()}>{(o) => <Overlays o={o()} hasAuth={!!props.security} />}</Show>
 
         <div class="toasts" aria-live="polite">
-          <Show when={newBuild()}>
-            <div class="toast">
-              <span>A new version of Stephen is ready.</span>
-              <button class="link" disabled={!!pending()} onClick={() => location.reload()}>
-                Reload
-              </button>
-              <button class="link muted" aria-label="Dismiss" onClick={() => setNewBuild(null)}>
-                ×
-              </button>
-            </div>
-          </Show>
+          <BuildNotice build={newBuild()} pending={!!pending()} dismiss={() => setNewBuild(null)} />
           <For each={toasts()}>
             {(t) => (
               <div class={{ toast: true, err: !!t.error }}>

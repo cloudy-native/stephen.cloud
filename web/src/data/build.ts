@@ -35,12 +35,17 @@ const LEAST_MS = 60_000;
 /** Look now and then, and when you come back to the tab. Returns a function that stops. */
 export function watchBuild(onNewer: (build: string) => void): () => void {
   ours();
+  let announced: string | null = null;
   let lookedAt = Date.now();
   const look = async () => {
     if (document.visibilityState === "hidden" || Date.now() - lookedAt < LEAST_MS) return;
     lookedAt = Date.now();
     const newer = await lookForBuild();
-    if (newer) onNewer(newer);
+    // Dismissing a notice lasts until a different build appears.
+    if (newer && newer !== announced) {
+      announced = newer;
+      onNewer(newer);
+    }
   };
   const timer = setInterval(look, EVERY_MS);
   document.addEventListener("visibilitychange", look);

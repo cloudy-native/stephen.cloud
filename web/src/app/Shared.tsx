@@ -1,3 +1,5 @@
+import { BuildNotice } from "./BuildNotice";
+import { watchBuild } from "../data/build";
 import { boardCells, boardStatuses } from "../data/readerBoard";
 import { GateDiagram, GateJoin, GateKey } from "./Gates";
 import { awaited, checked } from "../data/gates";
@@ -18,6 +20,7 @@ import "./shared.css";
 
 /** What someone with a share link sees: one project, to read. It knows nothing of the workspace or its store. */
 export function Shared() {
+  const [newBuild, setNewBuild] = createSignal<string | null>(null);
   const [data, setData] = createSignal<SharedProject | null>(null);
   const [state, setState] = createSignal<"loading" | "waking" | "gone" | "failed" | "ready">("loading");
   onSettled(() => {
@@ -27,6 +30,7 @@ export function Shared() {
     // Another link pasted over this one.
     const again = () => location.reload();
     addEventListener("hashchange", again);
+    const unwatch = watchBuild(setNewBuild);
     const stop = watchShared(location.hash.slice(1), {
       show: (p) => {
         document.title = `${p.project.name} · Stephen`;
@@ -42,6 +46,7 @@ export function Shared() {
       waking: (on) => void (!data() && setState(on ? "waking" : "loading")),
     });
     return () => {
+      unwatch();
       stop();
       removeEventListener("hashchange", again);
     };
@@ -59,6 +64,9 @@ export function Shared() {
       <Show when={data()} fallback={<p class="sharednote" role="status">{said()}</p>}>
         {(d) => <SharedView data={d()} />}
       </Show>
+      <div class="toasts" aria-live="polite">
+        <BuildNotice build={newBuild()} dismiss={() => setNewBuild(null)} />
+      </div>
       <footer class="muted small">
         <Logo size={14} />
         <span>
