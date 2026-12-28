@@ -11,16 +11,58 @@ import film from "../../../video/web/stephen-day.mp4?url";
 import poster from "../../../video/web/stephen-day.webp";
 import "../styles/landing.css";
 
-/** Callouts on the hero screenshot, top to bottom. Where they point comes from web/scripts/doc-shots.mjs. */
-const CALLOUTS = [
-  { spot: "standup", title: "Hear what's stalled", text: "The photo book is due at the printer in 6 days. Nobody has touched it for 19." },
-  { spot: "today", title: "Keep today short", text: "Two musts and a stretch. ↻2 means it has slipped twice." },
-  { spot: "needs", title: "See what needs you", text: "Steps your agents can't do, grouped by where you do them." },
-  { spot: "coming", title: "Know what's coming", text: "The next milestone of each project, and how far along it is." },
-  { spot: "verify", title: "Ask for proof", text: "An agent says it's fixed. Stephen would like to see it." },
-  { spot: "recent", title: "Catch up on your agents", text: "Every session since yesterday: what it did, what it touched and what it cost." },
+// Frame the decision area using the measurements saved alongside the Home screenshot.
+const { x, y, w, h } = hero.spots.needs;
+const decisionFrame = `aspect-ratio: ${hero.width * w} / ${hero.height * h}; --zoom: ${10000 / w}%; --left: ${-x}%; --top: ${-y}%`;
+
+const MOMENTS = [
+  {
+    spot: "recent", title: "You come back to a dozen projects",
+    text: "See what each agent finished, what’s still running and what it cost, all in one place.",
+    image: "recent", alt: "Since yesterday shows agent sessions across projects, with completed tasks, time and reported costs.",
+  },
+  {
+    spot: "today", title: "A priority keeps slipping",
+    text: "The Windows check has rolled over twice. Stephen keeps it on Today and shows how long it’s been waiting.",
+    image: "words-today", alt: "The Windows task is marked Must with a carry-over count of two.",
+  },
+  {
+    spot: "needs", title: "An agent needs a decision",
+    text: "Pick a headline in Stephen. Your answer stays on the task, even if a different agent takes over.",
+    image: "hero", alt: "Needs you offers two headlines for the store listing and a way to write your own.",
+  },
+  {
+    spot: "waits", title: "A build fails before release",
+    text: "Stephen traces the delay to a failed Mac notarization step. Fix it, rerun the build and the task updates automatically.",
+    image: "waits", alt: "The release test shows a failed notarization step, a passed docs build and two unfinished tasks.",
+  },
+  {
+    spot: "verify", title: "Your agent says it’s fixed",
+    text: "Check the evidence before you ship. Ten runs gave ten different results, and the new test passed.",
+    image: "skill-verify-task", alt: "Two completed checks show ten distinct results and fourteen passing tests on PR 47.",
+  },
 ] as const;
-const FIRST = "needs";
+
+const MORNING = [
+  {
+    question: "Where are we?",
+    answer: "Your agent built and signed the Mac and Windows releases.",
+    spot: "recent", action: "See what changed",
+    icon: "M4 25h7l5-13 8 25 6-18 4 6h10",
+  },
+  {
+    question: "What’s first?",
+    answer: "Test the Windows fix on your laptop. It’s slipped twice already.",
+    spot: "today", action: "See today’s plan",
+    icon: "M10 42V6m0 2c10-8 18 8 30 0v19c-12 8-20-8-30 0",
+  },
+  {
+    question: "What’s blocked?",
+    answer: "Your agent needs you to pick a headline for the store page.",
+    spot: "needs", action: "See what needs you",
+    icon: "M24 4a20 20 0 1 0 0 40 20 20 0 1 0 0-40ZM18 17v14m12-14v14",
+  },
+] as const;
 
 const MODES = [
   { tone: "try", folder: "synth-test-2", big: "Maybe", mode: "Experiment", name: "Granular synth", now: "Two prototypes in. Pick one or let it go." },
@@ -39,22 +81,51 @@ const SPEED = [
 /** An example day: database capacity by half hour. Zero means paused. */
 const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0, 0, 0, 0, 0, 2, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 6, 3, 2, 1, 0, 0, 0];
 ---
-<Base class="landing">
+<Base class="landing" description="Juggling dozens of AI projects? Stephen tracks your agents’ work across projects so you can see what changed, what comes first and what’s blocked.">
   <header class="hero">
-    <div>
-      <h1>Work with your agents, not around them.</h1>
-      <p>Stephen does one thing well: it lets you and your agents manage projects together.</p>
-    </div>
-    <div class="together" role="img" aria-label="An agent asks which opening line to use. You pick one, and the agent carries on with the work.">
-      <p class="agent"><b>Claude, on Tidepool synth</b> Two opening lines for the store listing. Which one?</p>
-      <div class="picks"><span>Short and warm</span><span class="picked">A bit cheeky</span></div>
-      <p class="you"><b>You</b> A bit cheeky</p>
-      <p class="agent on"><b>Claude</b> On it. The listing will be ready to check tonight.</p>
+    <h1>Juggling dozens of <span>AI projects?</span></h1>
+    <p>Stephen tracks your agents’ work across projects all day. Start with three questions.</p>
+    <div class="morning">
+      {MORNING.map(({ question, answer, action, spot, icon }) => (
+        <a class="briefing" href="#project-tour" data-tour={spot}>
+          <svg viewBox="0 0 48 48" width="46" height="46" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d={icon} />
+          </svg>
+          <h2>{question}</h2>
+          <p>{answer}</p>
+          <span>{action} <span aria-hidden="true">→</span></span>
+        </a>
+      ))}
     </div>
   </header>
 
+  <section id="project-tour" aria-labelledby="tour-title">
+    <h2 id="tour-title">When plans change, see what to do next.</h2>
+    <fieldset class="moments">
+      <legend>Explore a moment in Stephen</legend>
+      {MOMENTS.map(({ spot, title, text, image, alt }) => (
+        <div class="moment">
+          <input type="radio" name="moment" id={`moment-${spot}`} value={spot} checked={spot === "waits"} aria-describedby={`answer-${spot}`} />
+          <label for={`moment-${spot}`}>{title}</label>
+          <div class="answer">
+            <p id={`answer-${spot}`}>{text}</p>
+            <div class="fragment">
+              {spot === "needs" ? (
+                <div class="decision" style={decisionFrame}>
+                  <img src={`/docs/images/${image}.webp`} loading="lazy" alt={alt} />
+                </div>
+              ) : (
+                <img src={`/docs/images/${image}.webp`} loading="lazy" alt={alt} />
+              )}
+            </div>
+          </div>
+        </div>
+      ))}
+    </fieldset>
+  </section>
+
   <a class="film" href={film} aria-label="Play the video: A day with Stephen, 2 minutes, with sound and captions">
-    <img src={poster.src} width={poster.width} height={poster.height} fetchpriority="high" alt="">
+    <img src={poster.src} width={poster.width} height={poster.height} loading="lazy" alt="">
     <span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg></span>
   </a>
 
@@ -69,40 +140,6 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
       <span>{CTA.hosted}</span>
     </div>
   </div>
-
-  <figure class="shot" style={`--ratio: ${hero.width} / ${hero.height}`}>
-    <div class="view">
-      <div class="pan">
-        <img src="/docs/images/hero.webp" width={hero.width} height={hero.height} loading="lazy" alt="Stephen's Home screen with example projects: Standup, Today, Needs you, Coming up, Verify and Since yesterday">
-        {CALLOUTS.map((c, i) => {
-          const { x, y, w, h } = hero.spots[c.spot];
-          return (
-            <span class:list={["spot", { on: c.spot === FIRST }]} data-spot={c.spot} style={`left:${x}%;top:${y}%;width:${w}%;height:${h}%`} aria-hidden="true">
-              <i>{i + 1}</i>
-            </span>
-          );
-        })}
-      </div>
-    </div>
-    <ol class="callouts">
-      {CALLOUTS.map((c) => (
-        <li>
-          <button type="button" data-spot={c.spot} aria-current={c.spot === FIRST ? "true" : undefined}>
-            <b>{c.title}</b>
-            <span>{c.text}</span>
-          </button>
-        </li>
-      ))}
-    </ol>
-    <svg class="arrow" aria-hidden="true">
-      <defs>
-        <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-          <path d="M0 0 10 5 0 10z" />
-        </marker>
-      </defs>
-      <path class="line" marker-end="url(#arrowhead)" />
-    </svg>
-  </figure>
 
   <h2 class="serious">Not every project is serious. Know which ones are.</h2>
   <ul class="modes">

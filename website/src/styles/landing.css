@@ -10,51 +10,64 @@
 .site.landing p { font-size: 17px; margin: 0; max-width: 46ch; }
 .site.landing section { margin-top: 88px; }
 
-.hero { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 40px; align-items: center; }
-.site.landing .hero > div:first-child > p { font-size: 20px; margin-top: 22px; }
-/* An agent asks, you pick, it carries on. Plays once; the finished exchange is the resting state. */
-.together { justify-self: center; width: 100%; max-width: 360px; display: grid; gap: 10px; }
-.site.landing .together p { max-width: 88%; padding: 11px 15px; font-size: 16px; line-height: 1.4; border-radius: 18px; }
-.together b { display: block; font-size: 13px; }
-.site.landing .together .agent { justify-self: start; color: var(--try-ink); background: var(--try); border-bottom-left-radius: 4px; }
-.site.landing .together .you { justify-self: end; color: #fff; background: var(--accent); border-bottom-right-radius: 4px; }
-.together .picks { display: flex; flex-wrap: wrap; gap: 8px; }
-.together .picks span { padding: 7px 13px; font-size: 15px; font-weight: 600; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--fg) 22%, transparent); }
-.together .picks .picked { box-shadow: inset 0 0 0 2.5px var(--accent); }
-@media (prefers-reduced-motion: no-preference) {
-  .together .picked { animation: pick .3s 1.5s backwards; }
-  .together .you { animation: say .35s 2s backwards; }
-  .together .on { animation: say .35s 3.1s backwards; }
+.site.landing .hero h1 { font-size: clamp(38px, 5.45vw, 72px); font-weight: 750; text-align: center; }
+.hero h1 span { color: var(--accent); }
+.site.landing .hero > p { margin: 18px auto 0; max-width: 72ch; text-align: center; text-wrap: balance; font-size: clamp(18px, 1.6vw, 21px); }
+.morning { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 36px; }
+.briefing { display: flex; flex-direction: column; align-items: flex-start; padding: clamp(20px, 2.3vw, 30px); border-radius: 20px; text-decoration: none; }
+.briefing[data-tour="recent"] { color: #073f36; background: #b9efda; }
+.briefing[data-tour="today"] { color: var(--try-ink); background: var(--try); }
+.briefing[data-tour="needs"] { color: #57200c; background: #ffcfad; }
+.site.landing .briefing h2 { margin: 20px 0 10px; font-size: clamp(24px, 2.55vw, 33px); }
+.site.landing .briefing p { line-height: 1.45; margin-bottom: 24px; }
+.briefing > span { margin-top: auto; font-size: 15px; font-weight: 700; }
+.briefing > span span { display: inline-block; margin-left: 4px; }
+.briefing:is(:hover, :focus-visible) > span { text-decoration: underline; text-underline-offset: 4px; }
+.briefing:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+#project-tour { scroll-margin-top: 24px; }
+@media (max-width: 800px) {
+  .site.landing .hero h1 { font-size: clamp(32px, 10vw, 46px); }
+  .site.landing .hero > p { margin-top: 12px; font-size: 17px; }
+  .morning { grid-template-columns: 1fr; gap: 10px; margin-top: 22px; }
+  .briefing { display: grid; grid-template-columns: 30px 1fr; gap: 4px 10px; padding: 14px; border-radius: 14px; }
+  .briefing svg { width: 30px; height: 30px; }
+  .site.landing .briefing h2 { margin: 0; align-self: center; }
+  .site.landing .briefing p { grid-column: 2; font-size: 16px; line-height: 1.35; margin-bottom: 0; max-width: none; }
+  .briefing > span { grid-column: 2; font-size: 14px; }
 }
-@keyframes pick { from { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--fg) 22%, transparent); } 50% { scale: .94; } }
-@keyframes say { from { opacity: 0; translate: 0 8px; } }
 /* The two-minute film. A poster until pressed, then the video in its place (scripts/film.ts). */
 .film { position: relative; display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; margin-top: 44px; border-radius: 14px; overflow: hidden; background: var(--night); box-shadow: 0 24px 60px -24px rgb(10 14 40 / .4); }
 .site.landing .film img { display: block; width: 100%; height: 100%; margin: 0; border: 0; border-radius: 0; }
 .film .play { position: absolute; inset: 0; margin: auto; width: clamp(56px, 7.5vw, 88px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; color: var(--due-ink); background: var(--due); box-shadow: 0 0 0 5px rgb(255 255 255 / .9); }
 .film .play svg { width: 56%; fill: currentColor; }
 .film:hover .play { background: color-mix(in srgb, var(--due) 85%, #fff); }
-/* The app, with callouts. Pointing at one, on either side, lights its part of the picture and draws the arrow. */
-.site.landing .shot { --mark: var(--due); position: relative; margin: 64px 0 0; display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 52px; align-items: center; }
-.shot .view { border-radius: 14px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); box-shadow: 0 24px 60px -24px rgb(10 14 40 / .4); }
-.shot .pan { position: relative; aspect-ratio: var(--ratio); overflow: hidden; }
-.site.landing .shot img { width: 100%; height: 100%; margin: 0; border: 0; border-radius: 0; }
-.shot .spot { position: absolute; border-radius: 10px; }
-/* The lit part's huge shadow dims everything else. */
-.shot .spot.on { box-shadow: 0 0 0 3px var(--mark), 0 0 0 2000px rgb(20 24 40 / .2); }
-.shot .spot i { position: absolute; top: -11px; left: -15px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 700 13px/1 system-ui, sans-serif; color: var(--due-ink); background: var(--mark); box-shadow: 0 0 0 2px var(--card); }
-.shot .spot.on { z-index: 1; }
-.site.landing .callouts { list-style: none; counter-reset: callout; margin: 0; padding: 0; display: grid; gap: 4px; }
-.site.landing .callouts li { margin: 0; counter-increment: callout; }
-.callouts button { width: 100%; display: grid; grid-template-columns: 24px 1fr; gap: 2px 10px; padding: 11px 12px; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: 12px; cursor: pointer; }
-.callouts button::before { content: counter(callout); grid-row: span 2; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--fg) 35%, transparent); }
-.callouts b { font-size: 17px; line-height: 24px; }
-.callouts span { font-size: 14px; line-height: 1.4; color: var(--muted); }
-.callouts [aria-current] { background: var(--card); box-shadow: 0 0 0 1px var(--line); }
-.callouts [aria-current]::before { color: var(--due-ink); background: var(--mark); box-shadow: none; }
-.shot .arrow { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 2; }
-.arrow .line { fill: none; stroke: var(--mark); stroke-width: 3; stroke-linecap: round; }
-.arrow marker path { fill: var(--mark); }
+/* One decision at a time. On phones the screenshot stays with its explanation. */
+.site.landing #project-tour { margin-top: clamp(42px, 5vw, 68px); }
+.site.landing #tour-title { margin-bottom: 26px; }
+.moments { position: relative; border: 0; padding: 0; margin: 0; min-width: 0; min-height: 420px; display: flex; flex-direction: column; justify-content: center; }
+.moments legend, .moment input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.moment { width: 42%; border-top: 1px solid #d6dae2; }
+.moment:last-child { border-bottom: 1px solid #d6dae2; }
+.moment label { display: flex; justify-content: space-between; gap: 12px; align-items: center; font-size: clamp(18px, 1.65vw, 22px); line-height: 1.25; font-weight: 650; letter-spacing: -.02em; padding: 17px 0; cursor: pointer; }
+.moment label::after { content: ""; width: 9px; height: 9px; flex: none; border-right: 2px solid; border-bottom: 2px solid; transform: rotate(45deg); margin: 0 8px 5px; }
+.moment input:focus-visible + label { outline: 3px solid var(--accent); outline-offset: 3px; }
+.moment label:hover, .moment input:checked + label { color: var(--accent); }
+.moment input:checked + label::after { transform: rotate(-45deg); margin-bottom: 0; }
+.moment input:not(:checked) ~ .answer { display: none; }
+.site.landing .answer p { color: #414958; padding: 0 20px 20px 0; text-wrap: pretty; }
+.fragment { position: absolute; inset: 0 0 0 48%; border-radius: 18px; background: #e3e8fb; padding: 24px; display: grid; place-items: center; grid-template: minmax(0,1fr) / minmax(0,1fr); }
+.site.landing .fragment img { margin: 0; max-height: 100%; width: auto; border: none; border-radius: 9px; box-shadow: 0 8px 24px #1d28551a; }
+.decision { width: min(100%, 480px); overflow: hidden; border-radius: 9px; box-shadow: 0 8px 24px #1d28551a; }
+.site.landing .decision img { width: var(--zoom); max-width: none; max-height: none; transform: translate(var(--left),var(--top)); box-shadow: none; }
+@media (max-width: 800px) {
+  .moments { min-height: 0; }
+  .moment { width: 100%; }
+  .moment label { padding: 14px 0; }
+  .moment input:checked + label::after { transform: rotate(225deg); margin-top: 6px; }
+  .site.landing .answer p { padding: 0 0 12px; font-size: 16px; }
+  .fragment { position: static; padding: 12px; margin-bottom: 16px; border-radius: 12px; }
+  .site.landing .fragment > img { max-height: 360px; }
+}
 
 /* What it costs, before anything else: nothing. */
 .free { display: flex; align-items: center; justify-content: space-between; gap: 24px 48px; margin-top: 40px; padding: 22px 0; border-block: 2px solid var(--fg); }
@@ -111,24 +124,11 @@
 .site.landing .price h2 { font-size: clamp(46px, 9.4vw, 124px); line-height: .92; letter-spacing: -0.055em; font-weight: 800; margin: 0; }
 .site.landing .price p { color: inherit; font-size: 19px; }
 
-/* No room beside the picture: it zooms to the chosen part instead, and only that callout explains itself. */
-@media (max-width: 900px) {
-  .site.landing .shot { grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 44px; }
-  .shot .arrow { display: none; }
-  .shot.live .view { aspect-ratio: 4 / 3; }
-  .shot.live .pan { width: var(--zoom, 100%); translate: var(--tx, 0) var(--ty, 0); }
-  .shot.live .callouts button:not([aria-current]) span { display: none; }
-  .callouts button { padding-block: 10px; }
-}
-@media (max-width: 900px) and (prefers-reduced-motion: no-preference) {
-  .shot.live .pan { transition: translate .35s ease; }
-}
-
 @media (max-width: 760px) {
   .site.landing { padding-top: 28px; }
   .site.landing section { margin-top: 60px; }
-  .hero, .fast, .tech, .drive { grid-template-columns: minmax(0, 1fr); }
-  .hero, .drive { gap: 28px; }
+  .fast, .tech, .drive { grid-template-columns: minmax(0, 1fr); }
+  .drive { gap: 28px; }
   .site.landing .modes { flex-direction: column; gap: 22px; }
   .site.landing .serious { margin-top: 60px; }
   .film { margin-top: 28px; }
