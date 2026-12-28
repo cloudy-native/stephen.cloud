@@ -115,7 +115,8 @@ pub async fn start(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
     let id = task_of(app, call, a).await?;
     let take_over = a["takeOver"].as_bool().unwrap_or(false);
     // Gone once this session has it.
-    let answered = pivot::issue_detail(db, ctx, id).await?["answered"].clone();
+    let mut detail = pivot::issue_detail(db, ctx, id).await?;
+    let answered = detail["answered"].take();
     let s = match repo::start_issue(db, ctx, id, take_over).await? {
         Ok(started) => started,
         Err(repo::Held(holder)) => return Err(Error::Conflict(taken(&holder))),
@@ -124,6 +125,7 @@ pub async fn start(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
     if answered.is_object() {
         r["answered"] = answered;
     }
+    r["fastFollows"] = detail["fastFollows"].take();
     r["claimed"] = json!(s.claimed);
     if !s.claimed {
         r["warning"] = json!(
