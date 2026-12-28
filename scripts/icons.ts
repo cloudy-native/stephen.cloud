@@ -32,6 +32,7 @@ img.src = "${src}";
   if (!data) throw new Error(`Chrome could not draw ${out}`);
   writeFileSync(out, Buffer.from(data, "base64"));
 }
+png(join(website, "stephen-32.png"), 32);
 png(join(web, "icon-512.png"), 512);
 png(join(web, "icon-192.png"), 192);
 for (const dir of [web, website]) png(join(dir, "apple-touch-icon.png"), 180);
