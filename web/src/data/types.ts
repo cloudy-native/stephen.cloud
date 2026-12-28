@@ -369,7 +369,13 @@ export type IssuePatch = Partial<
 
 export type NewIssue = IssuePatch & Pick<Issue, "summary"> & { id?: string; projectId: string };
 
+export interface Handoff extends IssueLinkRef {
+  kind: "after" | "next" | "sharedPr";
+}
+
 export interface PlanItem {
+  handoffs?: Handoff[];
+  next?: string | null;
   issueId: string;
   slot: "must" | "stretch";
   carried: number;

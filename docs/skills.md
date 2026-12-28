@@ -89,7 +89,7 @@ The next session that takes the task sees your answer:
 
 ### stephen-checkin
 
-The start of a session. The agent finds the project by its repository, reads the brief and rules, and picks a task with you.
+At check-in, the agent reads saved handoffs and checks each claim before starting shared work. The agent finds the project by its repository, reads the brief and rules, and picks a task with you.
 
 > **You:** check in
 >
@@ -133,7 +133,7 @@ If a check fails, the task stays open and it tells you which. If only you can ch
 
 ### stephen-wrap-up
 
-The end of a session. The log, links and next step go into Stephen, so the next session can start cold.
+For a shared PR the agent checks each link and records what remains on each task. The log, links and next step go into Stephen, so the next session can start cold.
 
 > **You:** wrap up
 >

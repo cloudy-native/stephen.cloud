@@ -52,6 +52,9 @@
 .tlist li > button.iconbtn + button { grid-column: 8; }
 .tlist li > button.todone { grid-column: 6; }
 .todone { white-space: nowrap; }
+.plan-handoff { grid-column: 2 / -1; min-width: 0; display: flex; gap: 4px 12px; flex-wrap: wrap; padding: 0 8px 6px 0; }
+.plan-handoff .link { max-width: 100%; }
+.plan-handoff .muted { flex-basis: 100%; overflow-wrap: anywhere; }
 .tlist li.done .summary { text-decoration: line-through; color: var(--muted); }
 .trow { grid-column: 1 / 6; min-width: 0; display: grid; grid-template-columns: subgrid; align-items: center; padding: 6px 8px; border-radius: 6px; background: none; color: var(--fg); font-weight: 400; text-align: left; }
 a.trow { text-decoration: none; }

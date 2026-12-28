@@ -420,3 +420,55 @@ async fn each_check_in_after_a_wrap_up_is_its_own_session() {
         [("Second stop", true), ("First stop: net trained", true)]
     );
 }
+
+#[tokio::test]
+async fn related_work_handoff_across_two_sessions_without_github() {
+    let Some((c, t, s)) = mcp_client().await else {
+        return;
+    };
+    call!(c,t,s,"checkin",{"project":"TIDE"});
+    let pr = "https://github.com/acme/release/pull/72";
+    let a = call!(c,t,s,"capture",{"project":"TIDE","text":"Sign release","links":[pr]});
+    let b = call!(c,t,s,"capture",{"project":"TIDE","text":"Report signing failure","links":[pr]});
+    let f = call!(c,t,s,"capture",{"project":"TIDE","text":"Replace logging library"});
+    let d = call!(c,t,s,"capture",{"project":"TIDE","text":"Unrelated ticket"});
+    call!(c,t,s,"link",{"task":d["key"],"url":pr,"fixes":false});
+    call!(c,t,s,"fast_follow",{"task":f["key"],"after":a["key"]});
+    call!(c,t,s,"plan_day",{"items":[{"task":a["key"]},{"task":d["key"]}]});
+    let started = call!(c,t,s,"start",{"task":a["key"]});
+    assert_eq!(started["fastFollows"][0]["key"], f["key"]);
+    call!(c,t,s,"log",{"task":a["key"],"next":"Sign the test build"});
+    let other = session(&c, &t, "second").await;
+    let info = call!(c,t,other,"checkin",{"project":"TIDE"});
+    let today = &info["today"][0];
+    assert_eq!(today["next"], "Sign the test build");
+    assert_eq!(
+        keys(&today["handoffs"]),
+        [f["key"].as_str().unwrap(), b["key"].as_str().unwrap()]
+    );
+    assert_eq!(info["today"][1]["handoffs"], json!([]));
+    assert!(
+        info["doing"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["key"] == a["key"] && i["handoffs"] == today["handoffs"])
+    );
+    assert!(
+        tool(&c.app, &t, &other, "start", json!({"task":a["key"]}))
+            .await
+            .0
+    );
+    call!(c,t,s,"wrap_up",{"summary":"Signing ready for test"});
+    let resumed = call!(c,t,other,"start",{"task":a["key"]});
+    assert_eq!(resumed["claimed"], true);
+    assert_eq!(resumed["fastFollows"], started["fastFollows"]);
+    let (_, plan) = c.call("GET", "/api/today", None).await;
+    // MCP also supplies a browser URL for each key.
+    let mut expected = today["handoffs"].clone();
+    for link in expected.as_array_mut().unwrap() {
+        assert!(link.as_object_mut().unwrap().remove("url").is_some());
+    }
+    assert_eq!(plan["items"][0]["handoffs"], expected);
+    assert_eq!(call!(c,t,other,"get",{"task":d["key"]})["status"], "ready");
+}

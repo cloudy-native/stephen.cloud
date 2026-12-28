@@ -12,7 +12,12 @@ Leave Stephen so that the next session, yours or another agent's, can pick up co
 For each task you started, changed or discussed this session:
 
 1. `log` with `did` (what changed), `found` (surprises, dead ends), `next` (the very next step: the next check-in opens with it).
-2. `link` each PR, commit, branch and deploy that isn't linked yet.
+2. `link` each PR, commit, branch and deploy that isn't linked yet. For an approved shared PR, confirm
+   each fixing ticket separately with `get`, linking the actual PR with `fixes: true`. For context only, use
+   `fixes: false` where supported. Record outstanding checks and a specific `next` on each task.
+   Confirm an agreed fast follow appears in `fastFollows`. If missing, use `fast_follow` with the later
+   task and `after` set to the earlier key. Never promote or claim it just because the first PR landed.
+   On partial failure, report the missing links and retry only missing writes.
 3. `artifact` for builds, docs, videos or sites made this session, with `status` and `expiresAt` for CI artifacts.
 4. Status:
    - Work done and checks met: use the stephen-verify-task skill.
