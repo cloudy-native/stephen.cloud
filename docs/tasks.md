@@ -131,7 +131,7 @@ Use **Group by** to put all matching tasks under their track or milestone, inclu
 
 Filter shared tasks by status, priority and milestone together. Choose **Clear filters** to see everything again.
 
-Open a task in the read-only drawer to see its details and history. History shows when public fields changed, including status and priority changes. It omits names and earlier text.
+Open a task in the read-only drawer to see its details and history. The drawer lists project, track, milestone and its due date, type, priority, labels and update time. The creation time appears when available in shared history. History shows when public fields changed, including status and priority changes. It omits names and earlier text.
 
 The diagrams beside tasks show what is blocking them or how many checks still need evidence. Open the drawer to follow each line.
 
