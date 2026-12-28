@@ -17,8 +17,12 @@ try {
   for (const width of [1275, 768, 640, 390]) {
     const page = await browser.newPage({ viewport: { width, height: 800 } });
     page.setDefaultTimeout(4000);
+    let build = 1;
     await page.route("**/*", (route) => {
       const { pathname } = new URL(route.request().url());
+      if (pathname === "/index.html") {
+        return route.fulfill({ contentType: "text/html", body: `<script src="/assets/new-${build}.js"></script>` });
+      }
       if (pathname.startsWith("/api/")) {
         assert.equal(route.request().method(), "GET");
         return route.fulfill({ json: pathname.endsWith("/project") ? project : [] });
@@ -42,6 +46,20 @@ try {
     await drawer.locator("button.ghost.iconbtn[aria-label=Close]").click();
     await tabs.getByText("Tasks").click();
     await page.locator(".readerRow").first().waitFor();
+    // Simulate returning to a visible share after a deployment.
+    const checkBuild = async () => {
+      await page.clock.setFixedTime(new Date(Date.now() + build * 120_000));
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await page.getByText("A new version of Stephen is ready.").waitFor();
+    };
+    await checkBuild();
+    await page.getByRole("button", { name: "Dismiss", exact: true }).click();
+    await page.locator(".toast").waitFor({ state: "hidden" });
+    build++;
+    await checkBuild();
+    await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Reload" }).click()]);
+    assert.equal(page.url(), "http://localhost/shared#pvs_fixture");
+    await tabs.waitFor();
     await page.close();
     console.log(width, "passed");
   }

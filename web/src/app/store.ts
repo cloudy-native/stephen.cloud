@@ -142,11 +142,7 @@ export function followChanges(): () => void {
   if (!call) return () => {};
   const untrack = trackTyping();
   const unread = trackReading();
-  let told = "";
-  const unwatch = watchBuild((build) => {
-    // Once for each build: waved away is waved away.
-    if (build !== told) setNewBuild((told = build));
-  });
+  const unwatch = watchBuild(setNewBuild);
   // A tab left open overnight still has yesterday's plan. Only once someone is there: no timer may wake the database.
   const returned = () => {
     if (document.visibilityState !== "hidden" && db.plan && db.plan.day !== todayIn(zone())) void refresh();
