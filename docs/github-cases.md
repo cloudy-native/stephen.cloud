@@ -42,7 +42,7 @@ An agent has finished some work and opened a pull request for it.
 
 TIDE-14 waits for TIDE-12. The merge alone doesn't free it: TIDE-12 has to be Done.
 
-- With several pull requests on a task, it moves when the last open one merges.
+- Only pull requests that fix the task count. A reference-only link neither moves it nor holds it back. With several fixes, the last open one must merge.
 - A task in Ready moves too. Merges from before you connected GitHub count for a task in Doing.
 - Each merge counts once. If you take the task back to Doing, it stays there.
 - Pull requests from forks don't link themselves. If you remove a link, it stays removed.

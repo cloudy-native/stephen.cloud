@@ -50,7 +50,7 @@ export const [waking, setWaking] = createSignal(false);
 onWaking(setWaking);
 export const repo: Repository = withLatency(createRepository(), latency);
 
-type Extras = Pick<IssueDetail, "comments" | "refs" | "artifacts" | "blocks" | "blockedBy" | "builds">;
+type Extras = Pick<IssueDetail, "comments" | "refs" | "artifacts" | "blocks" | "blockedBy" | "fastFollows" | "builds">;
 
 interface DB {
   ready: boolean;
@@ -300,7 +300,7 @@ async function readAll(from: Repository): Promise<boolean> {
   return true;
 }
 
-const extras = ({ comments, refs, artifacts, blocks, blockedBy, builds }: IssueDetail): Extras => ({ comments, refs, artifacts, blocks, blockedBy, builds });
+const extras = ({ comments, refs, artifacts, blocks, blockedBy, fastFollows, builds }: IssueDetail): Extras => ({ comments, refs, artifacts, blocks, blockedBy, fastFollows, builds });
 
 // ---------- Navigation ----------
 

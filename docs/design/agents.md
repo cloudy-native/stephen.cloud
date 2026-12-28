@@ -1,5 +1,9 @@
 # Agents
 
+## Related work
+
+The MCP planning reads batch related keys inside a workspace transaction after ranking. Only open same-project matches qualify. A failed lookup preserves the original list. A fast follow is a directed `issue_links` row of kind `fast_follow`, earlier task first. It never counts as a block. The task panel and `get` show both directions, including completed tasks. The existing claim guard still governs starting either task.
+
 ## A change from an agent
 
 `POST /mcp` is Streamable HTTP: one JSON-RPC message, one JSON reply, no server stream. The Lambda checks the token before

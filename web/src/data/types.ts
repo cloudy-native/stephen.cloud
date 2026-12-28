@@ -241,6 +241,7 @@ export interface Ref {
   createdAt: string;
   /** A pull request on a connected GitHub. */
   pr?: PrStatus;
+  fixes?: boolean;
 }
 
 export type Checks = "none" | "running" | "passed" | "failed";
@@ -336,6 +337,7 @@ export interface IssueDetail extends Issue {
   artifacts: Artifact[];
   blocks: IssueLinkRef[];
   blockedBy: IssueLinkRef[];
+  fastFollows?: (IssueLinkRef & { direction: "next" | "after" })[];
   /** Absent offline. */
   builds?: Build[];
 }
