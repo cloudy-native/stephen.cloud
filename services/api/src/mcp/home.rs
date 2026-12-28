@@ -5,7 +5,7 @@ pub fn whats_next_tool() -> Value {
     tool(
         "whats_next",
         "What's next",
-        "Ready tasks, ranked: today's plan first, then high priority, then those whose milestone is late or due within 7 days, then rank. Each names its open milestone and when that is due. One project or all active ones. Tasks blocked by another task or a build are left out; blocked counts them.",
+        "Ready tasks, ranked: today's plan first, then high priority, then those whose milestone is late or due within 7 days, then rank. Each names its open milestone and when that is due. One project or all active ones. Tasks blocked by another task or a build are left out; blocked counts them. Check related tickets and their evidence before proposing shared work.",
         json!({ "project": project_arg(), "limit": { "type": "integer", "minimum": 1, "maximum": 50 } }),
         &[],
         true,
@@ -20,14 +20,15 @@ pub async fn whats_next(app: &App, call: &Call, a: &Value) -> db::Result<Value> 
         None => None,
     };
     let limit = a["limit"].as_i64().unwrap_or(10);
-    pivot::whats_next(db, ctx, project, limit).await
+    let list = pivot::whats_next(db, ctx, project, limit).await?;
+    Ok(with_related(app, call, list).await)
 }
 
 pub fn plan_day_tool() -> Value {
     tool(
         "plan_day",
         "Plan the day",
-        "Read today's plan (Must and Stretch, with carry-over counts), or replace it with items in order.",
+        "Read today's plan (Must and Stretch, with carry-over counts), with related tickets on reads, or replace it with items in order.",
         json!({
             "day": s("YYYY-MM-DD; default today in the human's time zone"),
             "items": { "type": "array", "items": { "type": "object", "properties": {
@@ -43,7 +44,7 @@ pub async fn plan_day(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
     let ctx = call.ctx;
     let day = arg(a, "day");
     match a.get("items").and_then(Value::as_array) {
-        None => pivot::day_plan(db, ctx, day).await,
+        None => Ok(with_related(app, call, pivot::day_plan(db, ctx, day).await?).await),
         Some(items) => {
             let items = resolve_plan(app, call, items).await?;
             pivot::set_day_plan(db, ctx, day, &items).await
@@ -135,4 +136,38 @@ mod tests {
         assert_eq!(next_day(2028, 2, 28), "2028-02-29");
         assert_eq!(next_day(2026, 2, 28), "2026-03-01");
     }
+}
+
+async fn with_related(app: &App, call: &Call, mut list: Value) -> Value {
+    let keys: Vec<_> = list["items"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|i| i["key"].as_str())
+        .collect();
+    if keys.is_empty() {
+        return list;
+    }
+    let found = tokio::time::timeout(
+        std::time::Duration::from_secs(3),
+        pivot::related(&app.db, call.ctx, &keys),
+    )
+    .await;
+    match found {
+        Ok(Ok(mut map)) => {
+            for item in list["items"].as_array_mut().into_iter().flatten() {
+                let key = item["key"].as_str().unwrap_or("");
+                let related = map
+                    .as_object_mut()
+                    .and_then(|m| m.remove(key))
+                    .unwrap_or_else(|| json!([]));
+                item["related"] = related;
+            }
+        }
+        _ => {
+            tracing::warn!("related ticket lookup incomplete");
+            list["relatedIncomplete"] = json!(true);
+        }
+    }
+    list
 }

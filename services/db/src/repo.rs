@@ -321,7 +321,7 @@ pub struct Started {
 }
 
 /// How long a claim lasts with nothing from its session on the task: History calls such a session stopped.
-const CLAIM_QUIET: &str = "1 hour";
+pub(crate) const CLAIM_QUIET: &str = "1 hour";
 
 /// Move a task to Doing for an agent session, claiming it in the same transaction, so of two sessions starting it at
 /// once exactly one wins. The other gets `Err(Held)` naming the holder, unless the claim is stale (its session ended or
