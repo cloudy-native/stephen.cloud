@@ -46,6 +46,9 @@ Home afterwards. The decision and the photo book are gone from it:
 
 ### stephen-plan-day
 
+If Codex starts before Stephen connects, the [optional helper](agent-tools.md#codex-planning-recovery)
+can fetch the proposal data in the same chat. Saving still requires the connected tool.
+
 At most three Must and three Stretch. The skill checks for related tickets before ranking them.
 The built-in `plan-my-day` prompt follows the same instructions. Approving Today leaves scope unchanged.
 
