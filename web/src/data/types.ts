@@ -241,6 +241,7 @@ export interface Ref {
   createdAt: string;
   /** A pull request on a connected GitHub. */
   pr?: PrStatus;
+  fixes?: boolean;
 }
 
 export type Checks = "none" | "running" | "passed" | "failed";
@@ -336,6 +337,7 @@ export interface IssueDetail extends Issue {
   artifacts: Artifact[];
   blocks: IssueLinkRef[];
   blockedBy: IssueLinkRef[];
+  fastFollows?: (IssueLinkRef & { direction: "next" | "after" })[];
   /** Absent offline. */
   builds?: Build[];
 }
@@ -367,7 +369,13 @@ export type IssuePatch = Partial<
 
 export type NewIssue = IssuePatch & Pick<Issue, "summary"> & { id?: string; projectId: string };
 
+export interface Handoff extends IssueLinkRef {
+  kind: "after" | "next" | "sharedPr";
+}
+
 export interface PlanItem {
+  handoffs?: Handoff[];
+  next?: string | null;
   issueId: string;
   slot: "must" | "stretch";
   carried: number;

@@ -303,7 +303,7 @@ pub async fn brief(db: &Db, ctx: Ctx, project: Uuid) -> Result<Value> {
                    'answered', COALESCE((SELECT jsonb_agg(jsonb_build_object('key', i.key, 'summary', i.summary)
                      || i.answered ORDER BY i.answered->>'at')
                      FROM issues i WHERE i.project_id = p.id AND i.answered IS NOT NULL), '[]'),
-                   'doing', COALESCE((SELECT jsonb_agg(doing_json(i) ORDER BY i.updated_at DESC)
+                   'doing', COALESCE((SELECT jsonb_agg(doing_json(i) || jsonb_build_object('handoffs', task_handoffs(i.id, i.project_id)) ORDER BY i.updated_at DESC)
                      FROM issues i WHERE i.project_id = p.id AND i.status = 'doing'), '[]'),
                    'reviews', COALESCE((SELECT jsonb_agg(v ORDER BY v->>'url')
                      FROM github_prs g, review_json(g) v WHERE g.waits AND v->>'projectId' = CAST(p.id AS text)), '[]')

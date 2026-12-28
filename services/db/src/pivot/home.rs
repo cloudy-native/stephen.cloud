@@ -35,7 +35,10 @@ pub(super) async fn plan(tx: &mut dyn Tx, ctx: Ctx, day: Option<&str>) -> Result
                  SELECT CAST(jsonb_build_object('day', d.day, 'items', COALESCE((
                    SELECT jsonb_agg(jsonb_build_object('issueId', dp.issue_id, 'slot', dp.slot,
                      'carried', dp.carried, 'key', i.key, 'summary', i.summary, 'status', i.status,
-                     'projectId', i.project_id) ORDER BY dp.slot, dp.ord)
+                     'projectId', i.project_id, 'handoffs', task_handoffs(i.id, i.project_id),
+                     'next', (SELECT left(split_part(c.body, '**Next** ', 2), 500) FROM comments c
+                       WHERE c.issue_id = i.id AND c.kind = 'log' AND c.body LIKE '%**Next** %'
+                       ORDER BY c.created_at DESC LIMIT 1)) ORDER BY dp.slot, dp.ord)
                    FROM day_plan dp JOIN issues i ON i.id = dp.issue_id
                      JOIN projects pr ON pr.id = i.project_id
                    WHERE dp.day = d.day AND pr.stage NOT IN {SHELVED}), '[]')) AS text)
@@ -243,7 +246,7 @@ pub(super) async fn ready(
                    'items', COALESCE((SELECT jsonb_agg(x) FROM (
                      SELECT jsonb_build_object('key', r.key, 'type', r.type, 'summary', r.summary, 'priority', r.priority,
                        'project', r.project, 'track', t.name, 'milestone', ms.name, 'due', ms.due,
-                       'planned', dp.slot, 'answered', r.answered) AS x
+                       'planned', dp.slot, 'answered', r.answered, 'handoffs', task_handoffs(r.id, r.project_id)) AS x
                      FROM r LEFT JOIN tracks t ON t.id = r.track_id
                        LEFT JOIN milestones ms ON ms.id = r.milestone_id AND ms.state = 'open'
                        LEFT JOIN day_plan dp ON dp.issue_id = r.id AND dp.day = (SELECT day FROM d)

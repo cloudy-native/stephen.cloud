@@ -106,3 +106,10 @@ Descriptions, notes, log entries and steps are stored as they were written and r
 `logo.ts` holds the logo's shape, a P that turns around a point. The app, the website and the picture shown for shared links
 draw it from there. `bun scripts/icons.ts` redraws the favicons and home-screen icons, which are checked in; a deploy of the
 app also clears them from CloudFront. The mark is blue with an amber dot, in lighter shades on dark.
+
+## Handoffs on Today
+
+The day plan includes the last logged next step and up to three saved links per item. The database uses
+`task_handoffs` for Today and agent check-in. It only considers same-project fast follows and PRs that fix
+both tasks. The UI keeps suggestions in the agent conversation and shows recorded links on Home. Each task
+still has its own claim and checks. Offline plans can omit these fields.

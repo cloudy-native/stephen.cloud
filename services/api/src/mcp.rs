@@ -28,6 +28,7 @@ mod milestones;
 mod places;
 mod projects;
 mod prompts;
+mod related;
 mod resources;
 mod sessions;
 mod tasks;
@@ -428,6 +429,7 @@ tools! {
     "done" => tasks::{done_tool, done},
     "drop" => tasks::{drop_task_tool, drop_task},
     "update" => tasks::{update_tool, update},
+    "fast_follow" => related::{fast_follow_tool, fast_follow},
     "block" => tasks::{block_tool, block},
     "wait_for_build" => builds::{wait_for_build_tool, wait_for_build},
     "plan_day" => home::{plan_day_tool, plan_day},
