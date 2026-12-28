@@ -12,7 +12,7 @@ app, for a message to you or a pull request description.
 | Tool | What it does |
 | --- | --- |
 | `checkin` ✎ | Start of every session. Finds the project by git remote, then path (or `project`), and returns its brief, rules, places, open milestones with days left and progress, how you work (`human`: your work style, priorities and persona from Settings), what needs you, what you answered (`answered`), where the last session stopped (`lastSession`), Doing tasks with their latest `next`, quiet days and PRs, the next ready ones and today's plan. With [GitHub connected](github.md), `prStatus` says how each PR stands (`state`, `checks`, and `threads`, the number of unresolved review threads) and `reviews` lists open PRs that wait for you. Pass `ephemeral: true` in a cloud sandbox or CI so the throwaway path isn't saved. |
-| `whats_next` | Ready tasks, ranked: today's plan first, then high priority, then those whose milestone is late or due within 7 days, then your order. Each names its open `milestone` and its `due` date. Tasks waiting on another task or a build are left out; `blocked` counts them. |
+| `whats_next` | Ready tasks, ranked: today's plan first, then high priority, then those whose milestone is late or due within 7 days, then your order. Each names its open `milestone` and its `due` date. Tasks waiting on another task or a build are left out; `blocked` counts them. Each item includes related work (see below). |
 | `get` | One task with description, Done-when checks, work log, links, blocks, builds it waits for and artifacts. |
 | `search` | Find tasks by key or by words in the title, description, labels, notes or work log, by project, milestone and status. `total` counts every match; `limit` (20, at most 50) sets how many come back. |
 | `projects` | Projects, filtered by stage. |
@@ -29,7 +29,7 @@ app, for a message to you or a pull request description.
 | `done` ✎ / `drop` ✎ | Move a task to Done (warns if checks lack evidence), or let it go with a reason or the task that supersedes it. |
 | `update` ✎ / `block` ✎ | Edit a task (title, priority, track, milestone, checks, status, rank); record that one task blocks another. |
 | `wait_for_build` ✎ | Make a task wait for a GitHub Actions workflow: its file (`workflow`) and the branch, tag or full commit hash (`ref`), or the address of one run. It is blocked until a run passes, whose files become its artifacts. If the run fails, a task in Ready or Doing goes to Needs you with the job that failed, and comes back when it runs again. `remove: true` stops waiting. Needs [GitHub connected](github.md). |
-| `plan_day` ✎ | Read today's Must and Stretch with carry-over counts, or replace them. |
+| `plan_day` ✎ | Read today's Must and Stretch with carry-over counts and related work, or replace them. |
 | `project_stage` ✎ | Spark, exploring, building, shipped, paused (wake date or note), abandoned (note), retired. |
 | `project_update` ✎ | Name, badge, colour, brief, rules, idle window. |
 | `track_add` ✎ | Add a track. |
@@ -57,6 +57,12 @@ tokens), `builds` (builds and releases), `rules` (a project's brief, rules or st
 
 Log entries, links and other changes made in a session are listed under that session only. If there are more sessions than
 `limit`, the reply has a `next`; pass it as `before` for the older ones.
+
+### Related work
+
+On reads, `whats_next` and `plan_day` add `related` to each item. Up to three open tasks in the same project appear, ranked by evidence count and then key. Each includes its status, a live `claim` (agent, branch and device) or null, and `evidence` with a reason and optional link. Reasons are `pr`, `run` (same repository and run), `blocks` (this item blocks the match) and `blockedBy` (the reverse). A match can be blocked. Check it before starting.
+
+An empty list means no matches. If the lookup fails or exceeds three seconds the original plan comes back with `relatedIncomplete: true`. Older servers omit both fields. A read-only token can use `whats_next`. The existing `plan_day` tool still needs write access because it carries items forward.
 
 ## Resources
 

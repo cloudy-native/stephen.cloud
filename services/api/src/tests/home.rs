@@ -194,3 +194,46 @@ async fn standup_stays_small_and_search_says_what_it_left_out() {
     let s = call!(c, token, sid, "search", { "text": "zebra wavetables" });
     assert_eq!((&s["items"], &s["total"]), (&json!([]), &json!(0)));
 }
+
+#[tokio::test]
+async fn related_work_is_project_local_ranked_and_readable() {
+    let Some((c, t, s)) = mcp_client().await else {
+        return;
+    };
+    let pr = "https://github.com/acme/app/pull/987";
+    let a = call!(c,t,s,"capture",{"project":"TIDE","text":"Sign","links":[pr]});
+    let b = call!(c,t,s,"capture",{"project":"TIDE","text":"Explain","links":[pr],"blockedBy":[a["key"]]});
+    call!(c,t,s,"capture",{"project":"BOOK","text":"Other project","links":[pr]});
+    call!(c,t,s,"capture",{"project":"TIDE","text":"Unrelated"});
+    call!(c,t,s,"start",{"task":b["key"]});
+    let (_, ro) = c
+        .call(
+            "POST",
+            "/api/tokens",
+            Some(json!({"name":"viewer","scope":"read"})),
+        )
+        .await;
+    let read = ro["token"].as_str().unwrap();
+    let next = call!(c,read,s,"whats_next",{"project":"TIDE","limit":50});
+    let first = next["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["key"] == a["key"])
+        .unwrap();
+    assert_eq!(
+        keys(&first["related"]),
+        [b["key"].as_str().unwrap()],
+        "{first}"
+    );
+    assert_eq!(first["related"][0]["evidence"].as_array().unwrap().len(), 2);
+    assert_eq!(first["related"][0]["claim"]["agent"], "test 1");
+    for n in 0..4 {
+        call!(c,t,s,"capture",{"project":"TIDE","text":format!("match {n}"),"links":[pr]});
+    }
+    call!(c,t,s,"plan_day",{"items":[{"task":a["key"]}]});
+    let plan = call!(c, t, s, "plan_day", {});
+    let matches = &plan["items"][0]["related"];
+    assert_eq!(matches.as_array().unwrap().len(), 3);
+    assert_eq!(matches[0]["key"], b["key"]);
+}

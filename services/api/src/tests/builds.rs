@@ -345,3 +345,29 @@ async fn a_repository_under_two_names_is_one() {
         "{b}"
     );
 }
+
+#[tokio::test]
+async fn related_work_matches_an_exact_run() {
+    let Some(e) = env().await else { return };
+    e.connect().await;
+    let (a, key) = e.task("doing").await;
+    let (b, other) = e.task("doing").await;
+    for id in [a, b] {
+        let (status, v) = wait(
+            &e,
+            &id,
+            json!({"workflow":"https://github.com/me/app/actions/runs/44"}),
+        )
+        .await;
+        assert!(status.is_success(), "{v}");
+    }
+    let c = &e.c;
+    let (_, v) = c
+        .call("POST", "/api/tokens", Some(json!({"name":"test"})))
+        .await;
+    let t = v["token"].as_str().unwrap();
+    let s = session(c, t, "test").await;
+    call!(c,t,s,"plan_day",{"items":[{"task":key}]});
+    let p = call!(c, t, s, "plan_day", {});
+    assert_eq!(p["items"][0]["related"][0]["key"], other, "{p}");
+}
