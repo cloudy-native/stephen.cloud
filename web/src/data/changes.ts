@@ -14,6 +14,7 @@ const NOUN: Record<Change["kind"], string> = {
   note: "a note",
   log: "a work log entry",
   link: "a link",
+  file: "a file",
   block: "",
   build: "",
   token: "the agent token",
@@ -45,7 +46,8 @@ export function said(c: Change, own = false): { lead: string; key: string; tail:
   switch (c.kind) {
     case "note":
     case "log":
-    case "link": {
+    case "link":
+    case "file": {
       // A renamed repository: its links on many tasks, in one entry.
       if (!c.key) return { lead: "edited links", key: "", tail: "" };
       const [did, to] = c.action === "created" ? ["added", "to"] : c.action === "deleted" ? ["removed", "from"] : ["edited", "on"];

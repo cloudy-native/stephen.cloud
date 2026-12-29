@@ -184,7 +184,7 @@ function Entry(props: { change: Change; zone: string; project?: string; issue?: 
   /** In a task's own history the task goes without saying; another task that blocks it doesn't. */
   const own = () => !!props.issue && props.issue === c().issueId;
   const words = () => said(c(), own());
-  const quoted = () => ["note", "log", "link"].includes(c().kind);
+  const quoted = () => ["note", "log", "link", "file"].includes(c().kind);
   /** Named already: by the panel, or by the page. */
   const title = () => (quoted() || (own() && c().kind === "task") || (c().kind === "project" && c().itemId === props.project) ? "" : c().title);
   return (
@@ -219,7 +219,7 @@ function Entry(props: { change: Change; zone: string; project?: string; issue?: 
           {words().tail} {title()}
         </p>
         <Show when={quoted() && c().title}>
-          <Show when={c().kind !== "link"} fallback={<p class="said">{c().title}</p>}>
+          <Show when={c().kind !== "link" && c().kind !== "file"} fallback={<p class="said">{c().title}</p>}>
             <Markdown text={c().title} class="said" />
           </Show>
         </Show>

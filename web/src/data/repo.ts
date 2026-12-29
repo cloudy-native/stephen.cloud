@@ -1,5 +1,6 @@
 import type {
   Artifact,
+  Attachment,
   Build,
   ChangePage,
   ChangeQuery,
@@ -52,6 +53,15 @@ export interface PushApi {
   test(): Promise<{ sent: number }>;
 }
 
+/** Files on tasks. The bytes go straight to and from storage, at addresses that work for 15 minutes. */
+export interface FilesApi {
+  /** Make room for a file, refused past the plan's limits. It shows once a note or a check uses it. */
+  create(issueId: string, file: { name: string; type: string; size: number }): Promise<{ file: Attachment; upload: { url: string; headers: Record<string, string> } }>;
+  url(id: string): Promise<{ url: string }>;
+  /** Off its note (null), or back on it. */
+  move(id: string, commentId: string | null): Promise<Attachment>;
+}
+
 /** Pull request status from GitHub (read-only). */
 export interface GitHubApi {
   status(): Promise<{ available: boolean; connection: GitHubConnection | null }>;
@@ -96,7 +106,8 @@ export interface Repository {
   restoreIssue(issue: Issue): Promise<Issue>;
   /** The issue with notes, work log, refs, artifacts and blocks. */
   issueDetail(id: string): Promise<IssueDetail>;
-  addComment(issueId: string, body: string): Promise<Comment>;
+  /** `files` are ids from `files.create`. */
+  addComment(issueId: string, body: string, files?: string[]): Promise<Comment>;
   addRef(issueId: string, ref: NewRef): Promise<Ref>;
   removeRef(issueId: string, refId: string): Promise<void>;
   /** `from` blocks `to` (on) or no longer does (off). */
@@ -110,6 +121,8 @@ export interface Repository {
   setToday(items: Pick<PlanItem, "issueId" | "slot">[]): Promise<DayPlan>;
 
   updateProfile(patch: ProfilePatch): Promise<User>;
+  /** Files on tasks; null offline, where there is nowhere to keep them. */
+  files: FilesApi | null;
   /** Personal access tokens for MCP clients; null offline. */
   tokens: {
     list(): Promise<Token[]>;

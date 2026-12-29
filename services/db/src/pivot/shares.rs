@@ -115,7 +115,7 @@ pub async fn share_link(db: &Db, token: &str) -> Result<Option<ShareLink>> {
 
 /// What a link shows. Every field is named here, so that a new column is private until someone adds it.
 ///
-/// Left out on purpose: the brief and rules (written for agents), notes and the work log, places, artifacts, sessions
+/// Left out on purpose: the brief and rules (written for agents), notes and the work log, files, places, artifacts, sessions
 /// and costs, people, what a Needs you step asks, GitHub's status, blocks to other projects, and any task that is
 /// about a security alert.
 pub async fn shared_project(db: &Db, link: ShareLink) -> Result<Value> {
@@ -138,7 +138,8 @@ pub async fn shared_project(db: &Db, link: ShareLink) -> Result<Value> {
                  FROM milestones m WHERE m.project_id = p.id), '[]'),
                'tasks', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', t.id, 'key', t.key, 'type', t.type,
                    'summary', t.summary, 'description', t.description, 'status', t.status, 'priority', t.priority,
-                   'trackId', t.track_id, 'milestoneId', t.milestone_id, 'doneWhen', t.done_when,
+                   'trackId', t.track_id, 'milestoneId', t.milestone_id, 'doneWhen', (SELECT COALESCE(jsonb_agg(d - 'files' ORDER BY n), '[]')
+                     FROM jsonb_array_elements(t.done_when) WITH ORDINALITY x(d, n)),
                    'resolution', t.resolution, 'labels', to_jsonb(t.labels), 'updatedAt', iso(t.updated_at),
                    'blockedBy', COALESCE((SELECT jsonb_agg(o.key ORDER BY o.rank) FROM issue_links l JOIN t o ON o.id = l.from_id
                      WHERE l.to_id = t.id AND l.kind = 'blocks' AND o.status NOT IN ('done', 'dropped')), '[]'),

@@ -20,6 +20,7 @@ use std::{
 use uuid::Uuid;
 
 mod alerts;
+mod attachments;
 mod builds;
 mod edge;
 mod github;
@@ -45,6 +46,8 @@ struct App {
     push: Option<push::Push>,
     /// Pull request status; None where not configured.
     github: Option<github::GitHub>,
+    /// Files on tasks; None where not configured.
+    files: Option<attachments::Files>,
     /// Reads issues to import; None where not configured.
     trackers: Option<Arc<::trackers::Client>>,
     /// Cognito sub -> workspace context, so warm requests skip the lookup.
@@ -76,6 +79,7 @@ fn router(app: App) -> Router {
         .route("/api/me", patch(update_me))
         .route("/api/demo", post(add_demo).delete(remove_demo))
         .route("/api/admin/reset", post(reset))
+        .merge(attachments::routes())
         .merge(builds::routes())
         .merge(github::routes())
         .merge(import::routes())
@@ -245,7 +249,11 @@ async fn list_comments(
 
 #[derive(Deserialize)]
 struct NewComment {
+    #[serde(default)]
     body: String,
+    /// Uploaded for this task before.
+    #[serde(default)]
+    files: Vec<Uuid>,
 }
 
 async fn add_comment(
@@ -256,7 +264,7 @@ async fn add_comment(
 ) -> ApiResult<(StatusCode, Json<Value>)> {
     Ok((
         StatusCode::CREATED,
-        Json(repo::add_comment(&app.db, ctx, id, &c.body).await?),
+        Json(repo::add_comment(&app.db, ctx, id, &c.body, &c.files).await?),
     ))
 }
 
@@ -319,6 +327,13 @@ async fn main() -> Result<(), lambda_http::Error> {
         }),
         _ => None,
     };
+    let files = match std::env::var("FILES_BUCKET") {
+        Ok(bucket) => Some(attachments::Files {
+            s3: aws_sdk_s3::Client::new(&aws_config::load_from_env().await),
+            bucket: bucket.into(),
+        }),
+        Err(_) => None,
+    };
     lambda_http::run(router(App {
         db,
         url: std::env::var("PIVOT_URL")?.into(),
@@ -326,6 +341,7 @@ async fn main() -> Result<(), lambda_http::Error> {
         live,
         push,
         github,
+        files,
         trackers: Some(Arc::new(::trackers::Client::new(
             ::trackers::http::Http::new()?,
         ))),

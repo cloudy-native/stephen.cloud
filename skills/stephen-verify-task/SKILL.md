@@ -10,6 +10,7 @@ Done means every Done-when check has evidence someone else could follow.
 ## 1. Read the checks
 
 `get` the task. List its Done-when checks with any evidence already recorded.
+Look at files the human attached with `open_file` when they show what is wrong or wanted.
 
 If it has **no checks**, propose 1 to 3 from its title and description and ask: "Done against these?" Save the
 agreed checks with `update` `doneWhen`.
@@ -21,8 +22,10 @@ For each check without evidence, find something concrete, in this order of prefe
 1. A test run you just did: the command and the pass line (or the CI run URL).
 2. A merged PR or commit (`link` it to the task if it isn't).
 3. A deploy or live URL that shows it, after you fetched or opened it.
-4. An artifact (`artifact`): screenshot, build, doc.
-5. A note from the human, quoted.
+4. A screenshot or log file: `attach` it, upload it, and pass its id in `files` with the check. If the server has no `attach`,
+   or you can't upload from here, describe what you saw.
+5. An artifact (`artifact`): build, doc, video.
+6. A note from the human, quoted.
 
 Do the work to get it: run the tests, open the page. Never write evidence you didn't see. If a check fails, stop and
 tell the human which one and why; `log` it in `found`, and leave the task in Doing.

@@ -135,6 +135,19 @@ describe("PivotStack", () => {
     assert.ok(dist.Properties.DistributionConfig.DefaultCacheBehavior.ResponseHeadersPolicyId.Ref, "the app uses it");
   });
 
+  it("keeps tasks' files in a private bucket that the API can sign for and the ops Lambda sweeps", () => {
+    t.hasResourceProperties("AWS::S3::Bucket", {
+      CorsConfiguration: { CorsRules: [Match.objectLike({ AllowedMethods: ["PUT"], AllowedHeaders: ["content-type"] })] },
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true },
+      VersioningConfiguration: { Status: "Enabled" },
+    });
+    const withFiles = Object.values(t.findResources("AWS::Lambda::Function")).filter((f) => f.Properties.Environment?.Variables?.FILES_BUCKET);
+    assert.equal(withFiles.length, 2, "the API and ops");
+    t.hasResourceProperties("AWS::Events::Rule", { Targets: [Match.objectLike({ Input: '{"action":"sweep"}' })] });
+    const csp = JSON.stringify(Object.values(t.findResources("AWS::CloudFront::ResponseHeadersPolicy"))[0].Properties);
+    for (const directive of ["img-src", "connect-src"]) assert.match(csp, new RegExp(`${directive}[^;]*AttachmentsBucket[^;]*RegionalDomainName`));
+  });
+
   it("reads the plan from the settings, own unless told otherwise", () => {
     assert.equal(plan({}), "own");
     assert.equal(plan({ STEPHEN_PLAN: " Free " }), "free");

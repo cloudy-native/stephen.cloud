@@ -22,6 +22,7 @@ macro_rules! in_ws {
 
 mod alerts;
 mod artifacts;
+mod attachments;
 mod builds;
 mod home;
 mod milestones;
@@ -36,6 +37,7 @@ mod tokens;
 
 pub(crate) use alerts::*;
 pub use artifacts::*;
+pub use attachments::*;
 pub use builds::*;
 pub use home::*;
 pub use milestones::*;

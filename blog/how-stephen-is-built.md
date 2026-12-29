@@ -107,7 +107,8 @@ every address that isn't one of those services.
 ### If something is lost
 
 **There are two sets of backups.** Aurora keeps 35 days of backups, and a nightly export goes to a separate bucket that
-outlives the stack.
+outlives the stack. Files you attach to tasks are in a bucket of their own, which outlives it too and keeps a deleted file for 30 more
+days. The nightly export lists them but doesn't hold them.
 
 ## Keeping workspaces apart
 
@@ -116,7 +117,7 @@ written badly.
 
 <img src="../docs/images/blog-workspaces.svg" width="600" alt="Diagram: a request from Ana's agent runs a query that forgot to filter by workspace. The workspace comes from the token, and Postgres checks every row against it, so only Ana's two tasks come back and Ben's two are never returned.">
 
-There are four layers.
+There are five layers.
 
 1. **You can't ask for someone else's workspace.** The API works out the workspace from your sign-in or your agent's
    token. No request has a field for it.
@@ -127,6 +128,8 @@ There are four layers.
 3. **Links can't cross.** The foreign keys between projects, tasks, comments and the rest include the workspace. A task
    can't point at another workspace's project, even by accident.
 4. **Secrets are tied to their workspace.** A stored Jira token or GitHub key copied into another workspace won't decrypt.
+5. **Files open one at a time.** Files on tasks are in private storage. The API finds a file in your workspace first, then gives your
+   browser an address for it that works for 15 minutes.
 
 [Tests](../services/api/src/tests/tenancy.rs) set one workspace against another. The attacker tries every app route that takes
 an id, and every MCP tool, with the other's ids. Nothing may come back and nothing may change. They run against a real
@@ -134,7 +137,7 @@ Postgres on every pull request.
 
 ## What this doesn't cover
 
-- **Some code has to work across workspaces.** Looking up a sign-in, token or share link, creating a workspace, migrations, backups and
+- **Some code has to work across workspaces.** Looking up a sign-in, token or share link, creating a workspace, migrations, backups, clearing out unused files and
   handing a restored workspace back to its owner all run as the database owner, which row-level security doesn't limit. The
   API holds that access and gives it up at the start of each workspace transaction. The list is short, and
   [a test](../services/db/tests/tenancy.rs) fails if it grows.

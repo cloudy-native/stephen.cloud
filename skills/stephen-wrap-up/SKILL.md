@@ -12,6 +12,7 @@ Leave Stephen so that the next session, yours or another agent's, can pick up co
 For each task you started, changed or discussed this session:
 
 1. `log` with `did` (what changed), `found` (surprises, dead ends), `next` (the very next step: the next check-in opens with it).
+   Screenshots worth keeping go on it with `attach` and `files`.
 2. `link` each PR, commit, branch and deploy that isn't linked yet. For an approved shared PR, confirm
    each fixing ticket separately with `get`, linking the actual PR with `fixes: true`. For context only, use
    `fixes: false` where supported. Record outstanding checks and a specific `next` on each task.

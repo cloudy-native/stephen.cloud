@@ -21,6 +21,7 @@ macro_rules! call {
 }
 
 mod alerts;
+mod attachments;
 mod builds;
 mod demo;
 mod edge;
@@ -54,6 +55,7 @@ fn base(url: &str) -> App {
         live: None,
         push: None,
         github: None,
+        files: None,
         trackers: None,
         ctx_cache: Default::default(),
         seen: Default::default(),

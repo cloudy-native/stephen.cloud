@@ -551,9 +551,17 @@ pub async fn list_comments(db: &Db, ctx: Ctx, issue: Uuid) -> Result<Value> {
     })
 }
 
-pub async fn add_comment(db: &Db, ctx: Ctx, issue: Uuid, body: &str) -> Result<Value> {
+/// A note, with files uploaded for this task. Files alone make a note that names them.
+pub async fn add_comment(
+    db: &Db,
+    ctx: Ctx,
+    issue: Uuid,
+    body: &str,
+    files: &[Uuid],
+) -> Result<Value> {
     in_ws!(db, ctx, |tx| async {
-        let c = json(
+        let body = pivot::note_body(tx, issue, body, files).await?;
+        let c: Value = json(
             tx.query(
                 "INSERT INTO comments (issue_id, author_id, body)
                  VALUES (CAST(:issue AS uuid), CAST(:me AS uuid), :body)
@@ -562,6 +570,7 @@ pub async fn add_comment(db: &Db, ctx: Ctx, issue: Uuid, body: &str) -> Result<V
             )
             .await?,
         )?;
+        pivot::put_on_note(tx, &c, files).await?;
         pivot::touch_issue(tx, issue).await?;
         Ok(c)
     })
