@@ -559,17 +559,8 @@ pub async fn add_comment(
     body: &str,
     files: &[Uuid],
 ) -> Result<Value> {
-    if files.len() > 20 {
-        return Err(bad("a note can have 20 files"));
-    }
     in_ws!(db, ctx, |tx| async {
-        let mut body = body.to_owned();
-        if !files.is_empty() {
-            let names = pivot::loose_attachments(tx, issue, files).await?;
-            if body.trim().is_empty() {
-                body = format!("Attached {}", names.join(", "));
-            }
-        }
+        let body = pivot::note_body(tx, issue, body, files).await?;
         let c: Value = json(
             tx.query(
                 "INSERT INTO comments (issue_id, author_id, body)
@@ -579,9 +570,7 @@ pub async fn add_comment(
             )
             .await?,
         )?;
-        if !files.is_empty() {
-            pivot::put_on_note(tx, &c, files).await?;
-        }
+        pivot::put_on_note(tx, &c, files).await?;
         pivot::touch_issue(tx, issue).await?;
         Ok(c)
     })

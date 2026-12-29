@@ -96,33 +96,43 @@ fn id_of(file: &Value) -> db::Result<Uuid> {
         .ok_or(Error::NotFound)
 }
 
-/// Make room for a file and say where to send it.
+/// Make room for a file and say where to send it: `{file, upload}`.
+pub async fn begin(app: &App, ctx: repo::Ctx, issue: Uuid, body: &Value) -> db::Result<Value> {
+    let to = files(app)?;
+    let file = pivot::create_attachment(&app.db, ctx, issue, body).await?;
+    let key = pivot::attachment_key(ctx.ws, id_of(&file)?);
+    let upload = to.upload(&key, &file).await?;
+    Ok(json!({ "file": file, "upload": upload }))
+}
+
+/// A file with a `url` to read it at for the next minutes.
+pub async fn opened(app: &App, ctx: repo::Ctx, id: Uuid) -> db::Result<Value> {
+    let from = files(app)?;
+    let mut file = pivot::attachment(&app.db, ctx, id).await?;
+    let url = from
+        .download(&pivot::attachment_key(ctx.ws, id), &file)
+        .await?;
+    file["url"] = json!(url);
+    Ok(file)
+}
+
 async fn create(
     State(app): State<App>,
     Caller(ctx): Caller,
     Path(issue): Path<Uuid>,
     Json(body): Json<Value>,
 ) -> ApiResult<(StatusCode, Json<Value>)> {
-    let to = files(&app)?;
-    let file = pivot::create_attachment(&app.db, ctx, issue, &body).await?;
-    let key = pivot::attachment_key(ctx.ws, id_of(&file)?);
-    let upload = to.upload(&key, &file).await?;
-    Ok((
-        StatusCode::CREATED,
-        Json(json!({ "file": file, "upload": upload })),
-    ))
+    let made = begin(&app, ctx, issue, &body).await?;
+    Ok((StatusCode::CREATED, Json(made)))
 }
 
-/// Where to read it for the next minutes.
 async fn open(
     State(app): State<App>,
     Caller(ctx): Caller,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<Value>> {
-    let from = files(&app)?;
-    let file = pivot::attachment(&app.db, ctx, id).await?;
-    let key = pivot::attachment_key(ctx.ws, id);
-    Ok(Json(json!({ "url": from.download(&key, &file).await? })))
+    let file = opened(&app, ctx, id).await?;
+    Ok(Json(json!({ "url": file["url"] })))
 }
 
 #[derive(Deserialize)]

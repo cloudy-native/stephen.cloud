@@ -106,9 +106,11 @@ pub async fn add_log(
     issue: Uuid,
     body: &str,
     session: Option<Uuid>,
+    files: &[Uuid],
 ) -> Result<Value> {
     in_ws!(db, ctx, |tx| async {
-        let c = json(
+        let body = note_body(tx, issue, body, files).await?;
+        let c: Value = json(
             tx.query(
                 "INSERT INTO comments (issue_id, author_id, body, kind, session_id)
                  VALUES (CAST(:issue AS uuid), CAST(:me AS uuid), :body, 'log', CAST(:session AS uuid))
@@ -122,6 +124,7 @@ pub async fn add_log(
             )
             .await?,
         )?;
+        put_on_note(tx, &c, files).await?;
         touch_issue(tx, issue).await?;
         Ok(c)
     })

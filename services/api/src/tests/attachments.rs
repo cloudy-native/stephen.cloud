@@ -287,3 +287,91 @@ async fn the_sweep_forgets_what_nothing_uses() {
     strays.sort_by_key(|k| *k != keys[0]);
     assert_eq!(strays, keys, "a key is a workspace's and a file's");
 }
+
+#[tokio::test]
+async fn an_agent_attaches_and_opens_files() {
+    let Some((mut c, token, sid)) = mcp_client().await else {
+        return;
+    };
+    c.app = router(App {
+        files: bucket(),
+        ..base(&std::env::var("PIVOT_TEST_PG").unwrap())
+    });
+    let call = |name: &'static str, args: Value| {
+        let (app, token, sid) = (c.app.clone(), token.clone(), sid.clone());
+        async move { tool(&app, &token, &sid, name, args).await }
+    };
+    let (err, t) = call(
+        "capture",
+        json!({ "text": "Has files", "project": "TIDE", "doneWhen": ["Looks right", "Sounds right"] }),
+    )
+    .await;
+    assert!(!err, "{t}");
+    let task = t["key"].clone();
+    let shot = json!({ "task": task, "name": "shot.png", "type": "image/png", "size": 1000 });
+    let mut ids = Vec::new();
+    for _ in 0..3 {
+        let (err, v) = call("attach", shot.clone()).await;
+        assert!(!err, "{v}");
+        assert!(
+            v["upload"]["url"]
+                .as_str()
+                .unwrap()
+                .contains("X-Amz-Signature"),
+            "{v}"
+        );
+        assert_eq!(v["upload"]["headers"]["content-type"], "image/png");
+        ids.push(v["file"]["id"].clone());
+    }
+    let mut none = shot.clone();
+    none["size"] = json!(0);
+    assert!(call("attach", none).await.0);
+
+    let (err, logged) = call("log", json!({ "task": task, "files": [ids[0]] })).await;
+    assert!(!err, "{logged}");
+    // Words can come with files, or be left to them. One bad check changes nothing.
+    let evidence = json!([{ "check": "1", "files": [ids[1]] },
+        { "check": "2", "evidence": "listened to it", "files": [ids[2]] }]);
+    for bad in [
+        json!([ids[0]]),
+        json!(["nope"]),
+        json!([Uuid::new_v4()]),
+        json!("x"),
+    ] {
+        let one = json!({ "task": task, "evidence": [{ "check": "1", "files": bad }] });
+        let (err, v) = call("verify", one).await;
+        assert!(err, "{bad}: {v}");
+    }
+    let done = json!({ "task": task, "evidence": evidence, "close": true });
+    let (err, v) = call("verify", done).await;
+    assert!(!err, "{v}");
+
+    let (_, d) = call("get", json!({ "task": task })).await;
+    assert_eq!(d["status"], "done");
+    assert_eq!(
+        d["doneWhen"],
+        json!([{ "text": "Looks right", "evidence": "shot.png", "files": [ids[1]] },
+            { "text": "Sounds right", "evidence": "listened to it", "files": [ids[2]] }])
+    );
+    assert_eq!(d["files"].as_array().unwrap().len(), 3);
+    let on_log = d["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["id"] == ids[0]);
+    assert_eq!(on_log.unwrap()["commentId"], logged["logged"]);
+
+    // Looking needs no more than a read-only token; attaching does.
+    let viewer = Some(json!({ "name": "viewer", "scope": "read" }));
+    let (_, ro) = c.call("POST", "/api/tokens", viewer).await;
+    let ro = ro["token"].as_str().unwrap();
+    let (err, v) = tool(&c.app, ro, &sid, "open_file", json!({ "file": ids[0] })).await;
+    assert!(!err, "{v}");
+    assert_eq!(v["name"], "shot.png");
+    assert!(
+        v["url"].as_str().unwrap().contains("X-Amz-Signature"),
+        "{v}"
+    );
+    let (err, v) = tool(&c.app, ro, &sid, "attach", shot).await;
+    assert!(err && v.as_str().unwrap().contains("read-only"), "{v}");
+}

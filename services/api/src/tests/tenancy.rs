@@ -735,6 +735,12 @@ async fn mcp_gives_nothing_across_workspaces() {
             "wrap_up",
             json!({ "summary": "x", "planTomorrow": [{ "task": task }] }),
         ),
+        ("open_file", json!({ "file": id("file") })),
+        ("log", json!({ "task": own, "files": [id("file")] })),
+        (
+            "verify",
+            json!({ "task": own, "evidence": [{ "check": "1", "files": [id("file")] }] }),
+        ),
     ];
     for t in [task.clone(), id("issue")] {
         refused.extend([
@@ -742,6 +748,10 @@ async fn mcp_gives_nothing_across_workspaces() {
             ("start", json!({ "task": t })),
             ("log", json!({ "task": t, "did": "x" })),
             ("link", json!({ "task": t, "url": "https://example.com" })),
+            (
+                "attach",
+                json!({ "task": t, "name": "x", "type": "text/plain", "size": 1 }),
+            ),
             ("needs_you", json!({ "task": t, "step": "x", "where": "x" })),
             ("answer", json!({ "task": t, "answer": "x" })),
             ("verify", json!({ "task": t })),

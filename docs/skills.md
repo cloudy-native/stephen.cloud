@@ -132,7 +132,7 @@ Goes through the checks and moves the task to Done only with proof it has seen.
 
 <img src="images/skill-verify-task.webp" width="520" alt="TIDE-8, Done, with evidence for both checks">
 
-If a check fails, the task stays open and it tells you which. If only you can check, it becomes a step under Needs you.
+A screenshot it took can be attached to the check. If a check fails, the task stays open and it tells you which. If only you can check, it becomes a step under Needs you.
 
 ### stephen-wrap-up
 
