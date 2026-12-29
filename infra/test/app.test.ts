@@ -14,6 +14,9 @@ interface Live {
   account?: string;
   /** The account's Lambda limit. */
   limit?: string;
+  /** Whether SES has verified the domain, and let the account out of its sandbox. */
+  verified?: string;
+  production?: string;
   /** What `git describe` and `git status` print; no tag: not a release. */
   tag?: string;
   changes?: string;
@@ -35,7 +38,7 @@ function deploy(
     writeFileSync(path.join(dir, "bin", name), `#!/usr/bin/env bash\n${body}\n`);
     chmodSync(path.join(dir, "bin", name), 0o755);
   };
-  stub("aws", `case "$*" in *describe-db-clusters*) ${cluster} ;; *WebUrl*) echo ${live.url ?? "https://d1.cloudfront.net"} ;; *UserPoolId*) echo pool ;; *get-user-pool-mfa-config*) echo ${live.passkeys ?? (live.url ?? "https://d1.cloudfront.net").slice(8)} ;; *PIVOT_PLAN*) echo ${live.plan ?? "own"} ;; *get-caller-identity*) echo ${live.account ?? "111122223333"} ;; *get-account-settings*) echo ${live.limit ?? "1000"} ;; *list-hosted-zones*) echo /hostedzone/Z1 ;; *CertificateArn*) echo arn:cert ;; *) ${stack} ;; esac`);
+  stub("aws", `case "$*" in *describe-db-clusters*) ${cluster} ;; *WebUrl*) echo ${live.url ?? "https://d1.cloudfront.net"} ;; *UserPoolId*) echo pool ;; *get-user-pool-mfa-config*) echo ${live.passkeys ?? (live.url ?? "https://d1.cloudfront.net").slice(8)} ;; *PIVOT_PLAN*) echo ${live.plan ?? "own"} ;; *get-caller-identity*) echo ${live.account ?? "111122223333"} ;; *get-account-settings*) echo ${live.limit ?? "1000"} ;; *get-email-identity*"--email-identity example.com "*) echo ${live.verified ?? "True"} ;; *"sesv2 get-account "*) echo ${live.production ?? "True"} ;; *list-hosted-zones*) echo /hostedzone/Z1 ;; *CertificateArn*) echo arn:cert ;; *) ${stack} ;; esac`);
   stub("bun", "exit 0");
   stub("git", `case "$1" in status) printf %s "${live.changes ?? ""}" ;; *) ${live.tag ? `echo ${live.tag}` : "exit 128"} ;; esac`);
   stub("bunx", `echo "$* \${PIVOT_DB_NAME-new} \${PIVOT_DB_ADMIN-new}\${PIVOT_API_RESERVE+ reserve=\$PIVOT_API_RESERVE}" >"${dir}/ran"`);
@@ -135,6 +138,14 @@ describe("app.sh", () => {
 
   it("puts the free plan only where CloudFront's firewall can be", () => {
     assert.throws(() => over({ STEPHEN_PLAN: "free", STEPHEN_REGION: "eu-west-1" }, { tag: "v1.5.0" }, none), /needs STEPHEN_REGION=us-east-1/);
+  });
+
+  it("sends mail through SES only once SES can reach everyone", () => {
+    const from = { STEPHEN_MAIL_FROM: "hello@example.com" };
+    assert.match(over(from), /^cdk deploy Pivot /);
+    assert.throws(() => over(from, { production: "False" }), /out of the sandbox: False[^]*leave STEPHEN_MAIL_FROM out/);
+    assert.throws(() => over(from, { verified: "False" }), /domain verified: False/);
+    for (const off of ["", "none"]) assert.match(over({ STEPHEN_MAIL_FROM: off }, { production: "False" }), /^cdk deploy Pivot /);
   });
 
   it("puts only a clean release on the free plan, but any code on a test stack", () => {

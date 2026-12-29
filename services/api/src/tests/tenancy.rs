@@ -4,7 +4,7 @@
 use super::*;
 
 /// Every row A's workspace holds, in every table.
-async fn dump(db: &Db, ws: &str) -> Value {
+pub(super) async fn dump(db: &Db, ws: &str) -> Value {
     let tables: Vec<String> = db::json(
         db.query(
             "SELECT CAST(json_agg(table_name ORDER BY table_name) AS text) FROM information_schema.columns
@@ -29,26 +29,26 @@ async fn dump(db: &Db, ws: &str) -> Value {
     out
 }
 
-struct Attack {
-    a: Client,
-    b: Client,
+pub(super) struct Attack {
+    pub a: Client,
+    pub b: Client,
     b_token: String,
     a_session: String,
     b_session: String,
-    db: Db,
-    a_ws: String,
+    pub db: Db,
+    pub a_ws: String,
     /// In every text A wrote.
     marker: String,
     /// A's ids by name.
     ids: HashMap<&'static str, String>,
     /// B's own project and task.
-    own_project: String,
+    pub own_project: String,
     own_issue: String,
 }
 
 const KEY: &str = "ZSEC";
 
-async fn a_workspace(url: &str, project: &str) -> Uuid {
+pub(super) async fn a_workspace(url: &str, project: &str) -> Uuid {
     Db(Arc::new(Pg::new(url)))
         .query(
             "SELECT CAST(workspace_id AS text) FROM projects WHERE id = CAST(:p AS uuid)",
@@ -61,7 +61,7 @@ async fn a_workspace(url: &str, project: &str) -> Uuid {
         .unwrap()
 }
 
-async fn attack() -> Option<Attack> {
+pub(super) async fn attack() -> Option<Attack> {
     let mut a = signed_in().await?;
     let url = std::env::var("PIVOT_TEST_PG").unwrap();
     let sealer = jira::seal::Sealer::new("api-test-secret-api-test-secret-api-test").unwrap();

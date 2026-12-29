@@ -3,6 +3,7 @@ import { getCurrentUser, signOut } from "aws-amplify/auth";
 import { createSignal, lazy, Loading, Match, onSettled, Show, Switch } from "solid-js";
 import { Authorize, isAuthorizePage } from "./auth/Authorize";
 import { AuthScreens } from "./auth/AuthScreens";
+import { justDeleted } from "./auth/deleted";
 import { forget } from "./data/push";
 import { HELP_LINKS } from "./links";
 import { Logo } from "./Logo";
@@ -65,12 +66,18 @@ export function App(props: { signUpsClosed: boolean }) {
 
 /** Signed out: just the way in. What Stephen is lives on the public website. */
 function SignedOut(props: { signUpsClosed: boolean }) {
+  const deleted = justDeleted();
   return (
     <main class="signedout">
       <h1>
         <Logo size={30} />
         Stephen
       </h1>
+      <Show when={deleted}>
+        <p class="lede" role="status">
+          <b>Your account and its data are deleted.</b>
+        </p>
+      </Show>
       <Show when={isAuthorizePage()}>
         <p class="lede">
           <b>An app wants to connect to your Stephen.</b> Sign in to choose what it may do.

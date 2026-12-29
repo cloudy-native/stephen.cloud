@@ -33,11 +33,20 @@ impl FromRequestParts<App> for Workspace {
 }
 
 /// Where to connect, a one-time ticket, and the version. No `url` where live updates aren't set up.
-async fn ticket(State(app): State<App>, ws: Workspace, ext: Extensions) -> ApiResult<Json<Value>> {
+async fn ticket(
+    State(app): State<App>,
+    ws: Workspace,
+    ext: Extensions,
+) -> Result<Json<Value>, Response> {
     let Some(live) = &app.live else {
         return Ok(Json(json!({})));
     };
+    let failed = |e| failed(e).into_response();
     if let Some(who) = identity(&ext) {
+        // This Lambda may still know a workspace that was deleted through another.
+        if live.is_closed(&who.sub).await.map_err(failed)? {
+            return Err(account::gone());
+        }
         live.remember(&who.sub, ws.0).await.map_err(failed)?;
     }
     Ok(Json(json!({

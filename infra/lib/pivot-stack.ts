@@ -123,6 +123,7 @@ export class PivotStack extends Stack {
     }
     this.auth = new Auth(this, "Auth", {
       cfg,
+      api: this.api.handler,
       webDomain: this.web.host,
       passkeyDomain: props.passkeyDomain,
     });

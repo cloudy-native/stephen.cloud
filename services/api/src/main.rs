@@ -19,6 +19,7 @@ use std::{
 };
 use uuid::Uuid;
 
+mod account;
 mod alerts;
 mod attachments;
 mod builds;
@@ -48,6 +49,8 @@ struct App {
     github: Option<github::GitHub>,
     /// Files on tasks; None where not configured.
     files: Option<attachments::Files>,
+    /// People's sign-ins, to delete one; None where not configured.
+    sign_ins: Option<Arc<dyn account::SignIns>>,
     /// Reads issues to import; None where not configured.
     trackers: Option<Arc<::trackers::Client>>,
     /// Cognito sub -> workspace context, so warm requests skip the lookup.
@@ -81,6 +84,7 @@ fn router(app: App) -> Router {
         .route("/api/me", patch(update_me))
         .route("/api/demo", post(add_demo).delete(remove_demo))
         .route("/api/admin/reset", post(reset))
+        .merge(account::routes())
         .merge(attachments::routes())
         .merge(builds::routes())
         .merge(github::routes())
@@ -142,11 +146,19 @@ type ApiResult<T> = Result<T, ApiError>;
 /// The signed-in caller, resolved to their workspace (created on first call).
 struct Caller(repo::Ctx);
 
-fn identity(ext: &Extensions) -> Option<repo::Identity> {
+fn claims(ext: &Extensions) -> Option<&HashMap<String, String>> {
     let RequestContext::ApiGatewayV2(rc) = ext.get::<RequestContext>()? else {
         return None;
     };
-    let claims = &rc.authorizer.as_ref()?.jwt.as_ref()?.claims;
+    Some(&rc.authorizer.as_ref()?.jwt.as_ref()?.claims)
+}
+
+fn claim(ext: &Extensions, name: &str) -> Option<String> {
+    claims(ext)?.get(name).cloned()
+}
+
+fn identity(ext: &Extensions) -> Option<repo::Identity> {
+    let claims = claims(ext)?;
     Some(repo::Identity {
         sub: claims.get("sub")?.clone(),
         email: claims.get("email").cloned().unwrap_or_default(),
@@ -156,6 +168,19 @@ fn identity(ext: &Extensions) -> Option<repo::Identity> {
 
 fn cached(app: &App, sub: &str) -> Option<repo::Ctx> {
     app.ctx_cache.lock().unwrap().get(sub).copied()
+}
+
+/// The caller's workspace, made on the first call. Not for an account that was just deleted.
+async fn resolve(app: &App, who: repo::Identity) -> Result<repo::Ctx, Response> {
+    let failed = |e: Error| ApiError(e).into_response();
+    if account::is_gone(app, &who.sub).await.map_err(failed)? {
+        return Err(account::gone());
+    }
+    let ctx = repo::ensure_workspace(&app.db, &who)
+        .await
+        .map_err(failed)?;
+    app.ctx_cache.lock().unwrap().insert(who.sub, ctx);
+    Ok(ctx)
 }
 
 impl FromRequestParts<App> for Caller {
@@ -172,11 +197,7 @@ impl FromRequestParts<App> for Caller {
         if let Some(ctx) = cached(app, &who.sub) {
             return Ok(Caller(ctx));
         }
-        let ctx = repo::ensure_workspace(&app.db, &who)
-            .await
-            .map_err(|e| ApiError(e).into_response())?;
-        app.ctx_cache.lock().unwrap().insert(who.sub, ctx);
-        Ok(Caller(ctx))
+        resolve(app, who).await.map(Caller)
     }
 }
 
@@ -192,7 +213,25 @@ async fn health() -> Json<Value> {
     }))
 }
 
-async fn snapshot(State(app): State<App>, Caller(ctx): Caller) -> ApiResult<Json<Value>> {
+async fn snapshot(
+    State(app): State<App>,
+    Caller(ctx): Caller,
+    ext: Extensions,
+) -> Result<Json<Value>, Response> {
+    let failed = |e: ApiError| e.into_response();
+    let snap = read_snapshot(&app, ctx).await.map_err(failed)?;
+    // Not even the caller is in it: the account was deleted through another Lambda, and this one still remembered it.
+    if snap["users"] == json!([])
+        && let Some(who) = identity(&ext)
+    {
+        app.ctx_cache.lock().unwrap().remove(&who.sub);
+        let ctx = resolve(&app, who).await?;
+        return Ok(Json(read_snapshot(&app, ctx).await.map_err(failed)?));
+    }
+    Ok(Json(snap))
+}
+
+async fn read_snapshot(app: &App, ctx: repo::Ctx) -> ApiResult<Value> {
     // Read before the data: a change in between makes the tab fetch once more, not miss it.
     let version = match &app.live {
         Some(live) => live.version(ctx.ws).await.ok(),
@@ -200,7 +239,7 @@ async fn snapshot(State(app): State<App>, Caller(ctx): Caller) -> ApiResult<Json
     };
     let mut snap = repo::snapshot(&app.db, ctx).await?;
     snap["version"] = json!(version);
-    Ok(Json(snap))
+    Ok(snap)
 }
 
 async fn create_issue(
@@ -342,6 +381,15 @@ async fn main() -> Result<(), lambda_http::Error> {
         _ if free => return Err("a hosted stack needs PIVOT_TOKEN_KEY".into()),
         _ => db::TokenKey::default(),
     };
+    let sign_ins: Option<Arc<dyn account::SignIns>> = match std::env::var("USER_POOL_ID") {
+        Ok(pool) => Some(Arc::new(account::Cognito {
+            client: aws_sdk_cognitoidentityprovider::Client::new(
+                &aws_config::load_from_env().await,
+            ),
+            pool,
+        })),
+        Err(_) => None,
+    };
     lambda_http::run(router(App {
         db,
         url: std::env::var("PIVOT_URL")?.into(),
@@ -350,6 +398,7 @@ async fn main() -> Result<(), lambda_http::Error> {
         push,
         github,
         files,
+        sign_ins,
         trackers: Some(Arc::new(::trackers::Client::new(
             ::trackers::http::Http::new()?,
         ))),

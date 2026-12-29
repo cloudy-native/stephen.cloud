@@ -9,6 +9,13 @@ pub struct Memory {
     rows: Mutex<BTreeMap<(String, String), (String, u64)>>,
 }
 
+impl Memory {
+    /// The keys of every row.
+    pub fn all(&self) -> Vec<(String, String)> {
+        self.rows.lock().unwrap().keys().cloned().collect()
+    }
+}
+
 #[async_trait::async_trait]
 impl Store for Memory {
     async fn put(&self, pk: &str, sk: &str, value: &str, expires: u64) -> Result<()> {
