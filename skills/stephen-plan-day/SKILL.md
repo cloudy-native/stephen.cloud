@@ -15,7 +15,7 @@ the configured `pivot` server in a fresh client and returns all three results be
 Use those results directly. If unavailable, report the connection problem and label
 any browser results separately. Never replay a failed save. Check the saved plan first.
 
-1. `plan_day` (no items): today's plan and each item's `carried` count.
+1. `plan_day` (no items): today's plan, each item's `carried` count and the plan's `version`.
 2. `standup`: what needs the human, projects that are stale or waking, and `human`, how they like to work. Let their
    priorities and work style shape the proposal.
 3. `whats_next` with `limit: 15`: ready work across active projects.
@@ -64,7 +64,10 @@ If the PR does not exist yet, record the agreed keys and next action with `log` 
 On older servers without these tools, report what remains unsaved. Never substitute a block for a preference.
 If one write fails, read back what succeeded with `get` and retry only missing changes. Report partial saves.
 
-When the human agrees (or edits), call `plan_day` with the full `items` list in order, `slot` `must` or `stretch`.
-The call replaces the plan, so include items that stay.
+When the human agrees (or edits), call `plan_day` with the full `items` list in order, `slot` `must` or `stretch`,
+and the `version` you read. The call replaces the plan, so include items that stay. To change one or two tasks, use
+`add` and `remove` instead.
+If it is refused because the plan changed, nothing was saved: another agent or the human edited it. Show what is different
+and ask before you save again. On an older server without `version`, read the plan again just before saving.
 
 Reply with the saved Must list and any outstanding changes that failed to save.

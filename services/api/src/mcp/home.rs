@@ -28,11 +28,13 @@ pub fn plan_day_tool() -> Value {
     tool(
         "plan_day",
         "Plan the day",
-        "Read today’s Must and Stretch with carry-overs, related tickets and saved handoffs, or replace the plan in order.",
+        "Read today’s Must and Stretch with carry-overs, related tickets and saved handoffs, or change the plan. To change single tasks use add and remove: they leave the rest alone. To replace or reorder the whole plan send items with the version you read; if the plan changed since, nothing is saved and the error has the current plan. removed in the reply lists what a write took off.",
         json!({
             "day": s("YYYY-MM-DD; default today in the human's time zone"),
-            "items": { "type": "array", "items": { "type": "object", "properties": {
-                "task": s("Task key"), "slot": { "type": "string", "enum": ["must", "stretch"] } }, "required": ["task"] } },
+            "add": plan_items("Tasks to put last on the plan, or to move to another slot"),
+            "remove": { "type": "array", "items": s("Task key"), "description": "Tasks to take off the plan" },
+            "items": plan_items("The whole plan in order; it replaces what is there"),
+            "version": s("With items: the version from your last read of this day. Needed when items leaves out a planned task"),
         }),
         &[],
         false,
@@ -43,13 +45,35 @@ pub async fn plan_day(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
     let db = &app.db;
     let ctx = call.ctx;
     let day = arg(a, "day");
-    match a.get("items").and_then(Value::as_array) {
-        None => Ok(with_related(app, call, pivot::day_plan(db, ctx, day).await?).await),
-        Some(items) => {
-            let items = resolve_plan(app, call, items).await?;
-            pivot::set_day_plan(db, ctx, day, &items).await
+    let list = |name: &str| a.get(name).and_then(Value::as_array);
+    let (items, add, remove) = (list("items"), list("add"), list("remove"));
+    if let Some(items) = items {
+        if add.is_some() || remove.is_some() {
+            return Err(Error::BadRequest(
+                "send items for the whole plan, or add and remove for single tasks, not both"
+                    .into(),
+            ));
         }
+        let items = resolve_plan(app, call, items).await?;
+        return pivot::replace_day_plan(db, ctx, day, &items, arg(a, "version")).await;
     }
+    if add.is_none() && remove.is_none() {
+        return Ok(with_related(app, call, pivot::day_plan(db, ctx, day).await?).await);
+    }
+    let add = resolve_plan(app, call, add.map_or(&[], Vec::as_slice)).await?;
+    let mut gone = Vec::new();
+    for key in remove.into_iter().flatten() {
+        let key = key
+            .as_str()
+            .ok_or_else(|| Error::BadRequest("remove takes task keys".into()))?;
+        gone.push(pivot::resolve_issue(db, ctx, key).await?);
+    }
+    pivot::change_day_plan(db, ctx, day, &add, &gone, true).await
+}
+
+fn plan_items(description: &str) -> Value {
+    json!({ "type": "array", "description": description, "items": { "type": "object", "properties": {
+        "task": s("Task key"), "slot": { "type": "string", "enum": ["must", "stretch"] } }, "required": ["task"] } })
 }
 
 pub fn standup_tool() -> Value {
@@ -79,7 +103,11 @@ pub async fn resolve_plan(app: &App, call: &Call, items: &[Value]) -> db::Result
             .as_str()
             .ok_or_else(|| Error::BadRequest("each item needs a task".into()))?;
         let id = pivot::resolve_issue(&app.db, call.ctx, key).await?;
-        out.push(json!({ "issueId": id, "slot": it["slot"].as_str().unwrap_or("must") }));
+        let mut item = json!({ "issueId": id });
+        if let Some(slot) = it["slot"].as_str() {
+            item["slot"] = json!(slot);
+        }
+        out.push(item);
     }
     Ok(Value::Array(out))
 }

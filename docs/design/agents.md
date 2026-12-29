@@ -53,5 +53,11 @@ the app and every agent get the same answer.
   their session. `takeOver: true` replaces a live claim, for when the human says so; the work log records whom it was taken
   from. Leaving Doing by any path drops the claim (a trigger), and a person moving a task in the app claims nothing.
 
+- **Two agents, one day plan.** `plan_day` and `wrap_up` change Today under a lock per workspace (`lock_plan` in
+  `db/src/pivot/home.rs`), so each write sees the one before it. `add` and `remove` touch only the tasks they name, and
+  `planTomorrow` only adds. `items` replaces the day, so it carries the `version` the agent read, a hash of the plan's tasks,
+  slots and order. An old version is refused with the current plan, and so is a write with no version that would take
+  a task off. The app still saves the whole day as the tab shows it, without a version.
+
 With [GitHub](github.md) connected, `checkin` and `standup` say how each linked PR stands, and a merge moves the task to Verify.
 Without it, the agent checks with its own access and proposes Verify.
