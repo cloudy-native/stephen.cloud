@@ -70,7 +70,7 @@ first, so that traffic without an account never reaches the database and one wor
   Lambda sets from `STEPHEN_PLAN` on each deploy. On `free`, `enforce_quota` triggers refuse a row past the plan's limit
   (`plan_limit()`): 3 active projects (demo, Spark and Shelf projects don't count), 300 tasks besides the demo ones, 200
   notes and log entries a task, 50 links a task, 20 places, 200 artifacts, 100 tracks and milestones a project, 3 agent
-  connections. The refusal is SQLSTATE 53400, which the API returns as 403 with a message that says what to do.
+  connections, and 100 MB of [files](attachments.md#limits), 10 MB each. The refusal is SQLSTATE 53400, which the API returns as 403 with a message that says what to do.
 - **A Free stack** (`STEPHEN_PLAN=free`) also counts each token's agent calls in the DynamoDB table, before any query: 60 a
   minute and 2,000 a day, then 429 with `Retry-After`. It leaves out the Jira import and GitHub (the one-time
   import of GitHub or Linear issues stays, and stops at the 300-task quota), allows 3 notification

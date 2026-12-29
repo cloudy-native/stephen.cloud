@@ -1,7 +1,7 @@
 //! A task with its links, blocks and work log; ranking and search.
 use super::*;
 
-/// An issue with its notes and work log, references, blocks, builds and artifacts.
+/// An issue with its notes and work log, references, files, blocks, builds and artifacts.
 pub async fn issue_detail(db: &Db, ctx: Ctx, id: Uuid) -> Result<Value> {
     in_ws!(db, ctx, |tx| async { detail(tx, id).await })
 }
@@ -13,6 +13,8 @@ pub(super) async fn detail(tx: &mut dyn Tx, id: Uuid) -> Result<Value> {
                'comments', COALESCE((SELECT jsonb_agg(comment_json(c) ORDER BY c.created_at) FROM comments c WHERE c.issue_id = i.id), '[]'),
                'refs', COALESCE((SELECT jsonb_agg(ref_json(r) ORDER BY r.created_at) FROM issue_refs r WHERE r.issue_id = i.id), '[]'),
                'artifacts', COALESCE((SELECT jsonb_agg(artifact_json(a) ORDER BY a.created_at) FROM artifacts a WHERE a.issue_id = i.id), '[]'),
+               'files', COALESCE((SELECT jsonb_agg(attachment_json(a) ORDER BY a.created_at) FROM attachments a
+                 WHERE a.issue_id = i.id AND attachment_used(a)), '[]'),
                'fastFollows', COALESCE((SELECT jsonb_agg(jsonb_build_object(
                  'id', o.id, 'key', o.key, 'summary', o.summary, 'status', o.status,
                  'direction', CASE WHEN i.id = l.from_id THEN 'next' ELSE 'after' END) ORDER BY o.key)

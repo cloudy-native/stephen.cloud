@@ -21,6 +21,7 @@ flowchart LR
   GitHub -->|webhooks| CF
   API --> Live[(DynamoDB: live updates)]
   Importer --> Live
+  Browser <-->|files, at signed addresses| Files[(S3: files on tasks)]
   Browser <-->|WebSocket| WS[WebSocket API]
   WS -->|connect| Connect[Connect Lambda] --> Live
   API -->|version number| WS
@@ -69,7 +70,7 @@ Choices everything else depends on:
 
 - **Idle costs nothing much.** Aurora pauses after 30 minutes without a query (5 or 15 with a smaller
   [size](#database-size)) and takes about 15 seconds to wake. So an open tab may never query it on a
-  timer. The one scheduled job is the nightly export.
+  timer. The scheduled jobs are the nightly export and, at the same time, the sweep of [unused files](design/attachments.md#removing).
 - **One API program.** The app's REST routes and the MCP tools are in the same Rust Lambda and use the same data layer
   (`services/db`), so a rule is written once.
 - **The command line has no API of its own.** `cli/stephen.mjs` is one file without dependencies that calls the MCP tools, so every
@@ -108,6 +109,7 @@ Each has a page of its own, in [`design/`](design):
 | [The app](design/app.md) | Addresses, saving a change, rendering Markdown, the logo |
 | [Agents](design/agents.md) | A tool call, sessions, what passes between sessions and to you |
 | [Accounts](design/accounts.md) | Sign-in, tokens, workspaces, limits |
+| [Files on tasks](design/attachments.md) | Pictures and files on notes and as evidence: where they are, who can read them, limits |
 | [Share links](design/sharing.md) | One project, read-only, without an account: what a link shows and how it ends |
 | [The hosted app](design/hosted.md) | The stack strangers sign up to, beside your own; its settings and releases |
 | [Milestones](design/milestones.md) | Which one is current, what closing does, releases that close one |
@@ -125,6 +127,7 @@ Each has a page of its own, in [`design/`](design):
 | --- | --- | --- |
 | Aurora | everything people and agents write | 35 days of point-in-time restore, plus the nightly export |
 | Backup bucket (S3) | nightly JSON export of every table, kept 365 days | kept when the stack is deleted |
+| Files bucket (S3) | files on tasks; deleted ones 30 more days | the tasks stay, without their files; the bucket is kept when the stack is deleted |
 | Cognito | accounts and passkeys | people need new accounts; see [release](../README.md#commands) |
 | DynamoDB | live-update tickets, connections, versions | nothing: tabs reconnect |
 | Secrets Manager | the database login, the key that seals Jira tokens | connect Jira again |

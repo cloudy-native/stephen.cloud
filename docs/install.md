@@ -114,7 +114,7 @@ a few dollars a month, and less with a [smaller database](#choose-the-database-s
 ## Your data
 
 Aurora keeps 35 days of backups, and a nightly export writes everything as JSON to a bucket in your account. Both are on
-from the start. The [README](../README.md#commands) has the export and restore commands, and
+from the start. Files on tasks are in a bucket of their own, and not in that export. The [README](../README.md#commands) has the export and restore commands, and
 [how to remove Stephen](../README.md#remove-it).
 
 ## Try it without AWS

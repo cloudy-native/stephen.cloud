@@ -2,6 +2,7 @@ import type { Repository } from "./repo";
 import { refKind } from "./rules";
 import type {
   Artifact,
+  Attachment,
   Build,
   ChangePage,
   Comment,
@@ -109,7 +110,7 @@ export function createHttpRepository(opts: HttpOptions): Repository {
     deleteIssue: (id) => call<void>("DELETE", `/issues/${id}`),
     restoreIssue: (issue) => call<Issue>("PUT", `/issues/${issue.id}`, issue),
     issueDetail: (id) => call<IssueDetail>("GET", `/issues/${id}/detail`),
-    addComment: (issueId, body) => call<Comment>("POST", `/issues/${issueId}/comments`, { body }),
+    addComment: (issueId, body, files) => call<Comment>("POST", `/issues/${issueId}/comments`, { body, files }),
     addRef: (issueId, ref) => call<Ref>("POST", `/issues/${issueId}/refs`, { kind: refKind(ref.url), ...ref }),
     removeRef: (issueId, refId) => call<void>("DELETE", `/issues/${issueId}/refs/${refId}`),
     setBlock: (from, to, on) => call<void>(on ? "PUT" : "DELETE", `/issues/${from}/blocks/${to}`),
@@ -120,6 +121,11 @@ export function createHttpRepository(opts: HttpOptions): Repository {
     setToday: (items) => call<DayPlan>("PUT", "/today", { items }),
 
     updateProfile: (patch) => call<User>("PATCH", "/me", patch),
+    files: {
+      create: (issueId, file) => call("POST", `/issues/${issueId}/files`, file),
+      url: (id) => call<{ url: string }>("GET", `/files/${id}`),
+      move: (id, commentId) => call<Attachment>("PATCH", `/files/${id}`, { commentId }),
+    },
     tokens: {
       list: () => call<Token[]>("GET", "/tokens"),
       create: (name, scope) => call<Token>("POST", "/tokens", { name, scope }),

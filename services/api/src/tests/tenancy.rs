@@ -77,6 +77,7 @@ async fn attack() -> Option<Attack> {
             keys,
             live: ::live::fixtures::live().0,
         }),
+        files: attachments::bucket(),
         ..base(&url)
     });
     // B shares A's Lambda instance, and so its workspace cache.
@@ -134,6 +135,13 @@ async fn attack() -> Option<Attack> {
         "POST",
         format!("/api/issues/{i}/comments"),
         json!({ "body": m }),
+    )
+    .await;
+    let file = make(
+        &a,
+        "POST",
+        format!("/api/issues/{i}/files"),
+        json!({ "name": m, "type": "image/png", "size": 9 }),
     )
     .await;
     let r = id(&make(
@@ -238,6 +246,7 @@ async fn attack() -> Option<Attack> {
         ("ref", r),
         ("build", build),
         ("job", job),
+        ("file", id(&file["file"])),
         ("share", id(&share)),
         ("token", id(&ta)),
         ("member", sna["me"].as_str().unwrap().to_owned()),
@@ -267,6 +276,7 @@ async fn attack() -> Option<Attack> {
 fn id_routes() -> std::collections::BTreeSet<String> {
     [
         include_str!("../main.rs"),
+        include_str!("../attachments.rs"),
         include_str!("../builds.rs"),
         include_str!("../github.rs"),
         include_str!("../routes.rs"),
@@ -497,6 +507,25 @@ async fn rest_gives_nothing_across_workspaces() {
         Some(json!({ "name": "x" })),
     ));
     calls.push(("DELETE", "/api/shares/{id}", vec![id("share")], None));
+    calls.push((
+        "POST",
+        "/api/issues/{id}/files",
+        vec![id("issue")],
+        Some(json!({ "name": "x", "type": "image/png", "size": 9 })),
+    ));
+    calls.push(("GET", "/api/files/{id}", vec![id("file")], None));
+    calls.push((
+        "PATCH",
+        "/api/files/{id}",
+        vec![id("file")],
+        Some(json!({ "commentId": null })),
+    ));
+    calls.push((
+        "POST",
+        "/api/issues/{id}/comments",
+        vec![own_i.clone()],
+        Some(json!({ "body": "x", "files": [id("file")] })),
+    ));
     // Pointing B's own rows at A's.
     for (field, k) in [
         ("projectId", "project"),
@@ -617,6 +646,7 @@ async fn rest_gives_nothing_across_workspaces() {
         "tasks",
         "notes",
         "links",
+        "files",
         "places",
         "artifacts",
         "sessions",

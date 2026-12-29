@@ -44,7 +44,7 @@ sequenceDiagram
   in this project to visible task fields appear, with values limited to status, priority and type.
 - **The project is read under row-level security**, like any request, and only through a link that still works.
 - **Every field is named** in one query (`shared_project` in `services/db/src/pivot/shares.rs`), so a new column stays private
-  until someone adds it there. A test holds the list. Left out are the brief and rules, notes, the work log, places,
+  until someone adds it there. A test holds the list. Left out are the brief and rules, notes, the work log, [files](attachments.md), places,
   artifacts, sessions, costs, people, what a Needs you step asks and where, GitHub's status and builds, links that aren't web
   addresses, blocks from other projects, and every task about a [security alert](alerts.md).
 - **Text is shown as in the app**: Markdown from elements alone, and a picture is a link, so reading a task fetches nothing from

@@ -681,12 +681,11 @@ pub fn checks(new: Option<&Value>, old: &Value) -> Value {
         .flatten()
         .filter_map(|t| t.as_str().map(str::trim).filter(|t| !t.is_empty()))
         .map(|t| {
-            let ev = old
-                .iter()
+            // The whole check: files too.
+            old.iter()
                 .find(|c| c["text"].as_str() == Some(t))
-                .map(|c| c["evidence"].clone())
-                .unwrap_or(Value::Null);
-            json!({ "text": t, "evidence": ev })
+                .cloned()
+                .unwrap_or_else(|| json!({ "text": t, "evidence": null }))
         })
         .collect();
     Value::Array(list)
@@ -730,11 +729,11 @@ mod tests {
 
     #[test]
     fn checks_keep_evidence() {
-        let old = json!([{ "text": "a", "evidence": "x" }, { "text": "b", "evidence": null }]);
+        let old = json!([{ "text": "a", "evidence": "x", "files": ["f"] }, { "text": "b", "evidence": null }]);
         let new = checks(Some(&json!(["a", "c"])), &old);
         assert_eq!(
             new,
-            json!([{ "text": "a", "evidence": "x" }, { "text": "c", "evidence": null }])
+            json!([{ "text": "a", "evidence": "x", "files": ["f"] }, { "text": "c", "evidence": null }])
         );
     }
 }

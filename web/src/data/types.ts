@@ -182,6 +182,21 @@ export interface DoneCheck {
   text: string;
   /** A link, test run or note. The check is met when this is set. */
   evidence: string | null;
+  /** Files that are evidence too, by id: see IssueDetail.files. */
+  files?: string[];
+}
+
+/** A file on a task, on a note or as evidence. What is in it comes from `Repository.files`. */
+export interface Attachment {
+  id: string;
+  issueId: string;
+  /** The note it is on; null for evidence. */
+  commentId: string | null;
+  name: string;
+  type: string;
+  /** In bytes. */
+  size: number;
+  createdAt: string;
 }
 
 export interface Issue {
@@ -338,6 +353,8 @@ export interface IssueDetail extends Issue {
   blocks: IssueLinkRef[];
   blockedBy: IssueLinkRef[];
   fastFollows?: (IssueLinkRef & { direction: "next" | "after" })[];
+  /** Those in use. Absent offline. */
+  files?: Attachment[];
   /** Absent offline. */
   builds?: Build[];
 }
@@ -464,7 +481,7 @@ export interface Change {
   via: "app" | "agent" | "import" | "system" | "github";
   agent: string;
   sessionId: string | null;
-  kind: "project" | "task" | "track" | "milestone" | "place" | "artifact" | "note" | "log" | "link" | "block" | "build" | "token" | "share" | "import";
+  kind: "project" | "task" | "track" | "milestone" | "place" | "artifact" | "note" | "log" | "link" | "file" | "block" | "build" | "token" | "share" | "import";
   action: "created" | "changed" | "deleted" | "restored" | "merged" | "revoked" | "imported";
   projectId: string | null;
   fromProjectId: string | null;
@@ -555,7 +572,7 @@ export interface CostPage {
   costs: { projectId: string | null; week: string; usd: number | null; said: number; sessions: number }[];
 }
 
-export const EXPORT_PARTS = ["projects", "tracks", "milestones", "tasks", "notes", "links", "places", "artifacts", "sessions", "history"] as const;
+export const EXPORT_PARTS = ["projects", "tracks", "milestones", "tasks", "notes", "links", "files", "places", "artifacts", "sessions", "history"] as const;
 export type ExportPart = (typeof EXPORT_PARTS)[number];
 export interface ExportPage {
   items: unknown[];

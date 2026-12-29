@@ -96,6 +96,19 @@ Dropping a task asks why, or which task replaces it. Deleting is for mistakes: u
 with its notes, work log, links, blocks and place on Today. Stephen keeps a deleted task for 30 days for this, and its
 [history](history.md) for good.
 
+## Attach pictures and files
+
+A note can carry files, and so can a check: a screenshot is often the best evidence there is.
+
+- **On a note**: press the paperclip beside *Add a note*, paste a screenshot, or drop files there. Add words if you like, then
+  save the note.
+- **As evidence**: press the paperclip beside the check, or paste into its evidence box. The check then counts as having evidence.
+
+Pictures show in place, and open larger when you press them. Other files download. **×** takes a file off, and undo puts it back.
+
+A file can be up to 100 MB. On the Free plan it is 10 MB, and 100 MB for all of them; files you remove make room within a day, and those
+of a deleted task after 30 days. People with a [share link](#share-a-project) don't see files.
+
 ## Tell agents what they need to know
 
 <img src="images/project.webp" alt="The Project tab with badge, brief, rules and milestones">
@@ -120,7 +133,7 @@ Readers can use **Sort by** in the header to order tasks within each group by pr
 | They see | They don't see |
 | --- | --- |
 | The project's name and stage, tracks and milestones | The brief and rules, which are written for agents |
-| Every task: title, description, status, priority, labels | Notes and the work log |
+| Every task: title, description, status, priority, labels | Notes, the work log and attached files |
 | Done-when checks with their evidence, and why a task was dropped | What a **Needs you** step asks: the task only says *Waiting* |
 | Links on a task, such as pull requests | Places, artifacts, sessions, costs and private history |
 | Which tasks of this project it waits for | Your other projects, and tasks about security alerts |
