@@ -9,14 +9,16 @@ It isn't deployed yet.
 
 ## Settings
 
-Two settings in `infra/.env` make a stack the hosted app. They, and the passkey setting below, are left out of `.env.example`.
+Two settings in `infra/.env` make a stack the hosted app, and a third gives it a sender of its own. They, and the passkey
+setting below, are left out of `.env.example`.
 
 | Setting | What |
 | --- | --- |
 | `STEPHEN_PLAN` | `own` (the default): no limits. `free`: [limits](accounts.md#limits) for each workspace and agent token, no Jira import or GitHub, a [firewall](#firewall), nightly exports kept 35 days. Needs `STEPHEN_REGION=us-east-1` |
 | `STEPHEN_SIGNUPS` | `closed` (the default): [only invited people](accounts.md#who-can-make-an-account). `open`: anyone who can open the address makes an account with an email address, a password and an emailed code |
+| `STEPHEN_MAIL_FROM` | Unset or `none` (the default): Cognito mails codes and invitations itself, from an Amazon address, about 50 a day. An address, such as `hello@stephen.cloud`: they come from it [through Amazon SES](#mail). Set it before opening sign-ups |
 
-A third says which domain passkeys belong to. `STEPHEN_PASSKEY_DOMAIN` is `STEPHEN_DOMAIN` or a parent of it. Left out, it is the
+A fourth says which domain passkeys belong to. `STEPHEN_PASSKEY_DOMAIN` is `STEPHEN_DOMAIN` or a parent of it. Left out, it is the
 app's own address, as on your own stack. The hosted app sets `stephen.cloud`, because a passkey made for `app.stephen.cloud` alone
 could never be used at another address under `stephen.cloud`. Set it before sign-ups open: changing it later stops every passkey made
 so far. It isn't yet tried on real Cognito. Browsers let any site under `stephen.cloud` ask for these passkeys, so host nothing there that others control.
@@ -70,9 +72,21 @@ A workspace keeps the plan it was made with. One made while the stack was `own` 
 - the plan is `free` and the region isn't us-east-1, the only place CloudFront's firewall can be made;
 - the plan is `free` and the checkout isn't a release tag, or has local changes. A stack whose name ends in `-test` is exempt, so
   `STEPHEN_PLAN=free STEPHEN_REGION=us-east-1 bun run deploy:test` tries the Free plan on a branch;
+- `STEPHEN_MAIL_FROM` is set, and SES hasn't verified its domain or still has the account in its sandbox;
 - the address, passkey domain or plan differs from the live stack's, until you type the stack's name. A new passkey domain breaks
   passkeys, and so does a new address unless both are under the same `STEPHEN_PASSKEY_DOMAIN`. `free`
   deletes nightly exports older than 35 days.
+
+## Mail
+
+With `STEPHEN_MAIL_FROM`, the user pool sends through SES in the stack's own account and region
+(`infra/lib/constructs/auth.ts`). What follows the @ must be a domain that SES has verified there, with its DKIM records in
+that domain's DNS. The stack doesn't make this identity, because the domain can belong to more than one stack and its DNS zone
+can be in another account.
+
+A new account is in SES's sandbox, where mail reaches only verified addresses. Ask for production access in the SES console
+first, and add the setting once AWS grants it. Then deploy, run `bun run ops invite <email>`, and check who the mail is from.
+To go back to Cognito's own sender, remove the setting and deploy.
 
 ## Firewall
 
