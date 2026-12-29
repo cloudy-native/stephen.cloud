@@ -23,22 +23,35 @@ pub(super) async fn plan(tx: &mut dyn Tx, ctx: Ctx, day: Option<&str>) -> Result
                JOIN projects pr ON pr.id = i.project_id, d, last
              WHERE dp.day = last.day AND i.status NOT IN ('done', 'dropped')
                AND pr.stage NOT IN {SHELVED}
-               AND NOT EXISTS (SELECT 1 FROM day_plan x WHERE x.day = d.day)"
+               AND NOT EXISTS (SELECT 1 FROM day_plan x WHERE x.day = d.day)
+             ON CONFLICT (workspace_id, day, issue_id) DO NOTHING"
         ),
         &params,
     )
     .await?;
+    saved_plan(tx, ctx, day).await
+}
+
+/// The plan as saved, without carrying anything over. `version` changes when a
+/// task joins or leaves it, or changes slot or place.
+async fn saved_plan(tx: &mut dyn Tx, ctx: Ctx, day: Option<&str>) -> Result<Value> {
+    let params = [("me", p(ctx.me)), ("day", day.map(str::to_owned))];
     json(
         tx.query(
             &format!(
                 "WITH d AS (SELECT COALESCE(CAST(:day AS date), {TODAY}) AS day)
-                 SELECT CAST(jsonb_build_object('day', d.day, 'items', COALESCE((
+                 SELECT CAST(jsonb_build_object('day', d.day, 'version', (
+                   SELECT left(md5(COALESCE(string_agg(CAST(dp.issue_id AS text) || dp.slot, ' ' ORDER BY dp.slot, dp.ord, dp.issue_id), '')), 12)
+                   FROM day_plan dp JOIN issues i ON i.id = dp.issue_id
+                     JOIN projects pr ON pr.id = i.project_id
+                   WHERE dp.day = d.day AND pr.stage NOT IN {SHELVED}),
+                   'items', COALESCE((
                    SELECT jsonb_agg(jsonb_build_object('issueId', dp.issue_id, 'slot', dp.slot,
                      'carried', dp.carried, 'key', i.key, 'summary', i.summary, 'status', i.status,
                      'projectId', i.project_id, 'handoffs', task_handoffs(i.id, i.project_id),
                      'next', (SELECT left(split_part(c.body, '**Next** ', 2), 500) FROM comments c
                        WHERE c.issue_id = i.id AND c.kind = 'log' AND c.body LIKE '%**Next** %'
-                       ORDER BY c.created_at DESC LIMIT 1)) ORDER BY dp.slot, dp.ord)
+                       ORDER BY c.created_at DESC LIMIT 1)) ORDER BY dp.slot, dp.ord, dp.issue_id)
                    FROM day_plan dp JOIN issues i ON i.id = dp.issue_id
                      JOIN projects pr ON pr.id = i.project_id
                    WHERE dp.day = d.day AND pr.stage NOT IN {SHELVED}), '[]')) AS text)
@@ -53,35 +66,172 @@ pub(super) async fn plan(tx: &mut dyn Tx, ctx: Ctx, day: Option<&str>) -> Result
 /// Replace `day`'s plan with `items` (`[{issueId, slot}]`, in order). Items
 /// already planned keep their carried count.
 pub async fn set_day_plan(db: &Db, ctx: Ctx, day: Option<&str>, items: &Value) -> Result<Value> {
+    plan_items(items)?;
+    in_ws!(db, ctx, |tx| async {
+        lock_plan(tx).await?;
+        replace(tx, ctx, day, items).await?;
+        plan(tx, ctx, day).await
+    })
+}
+
+/// `set_day_plan` for agents, who may hold an old copy of the plan. Refused if
+/// `version` isn't the saved plan's, or if there is no `version` and the write
+/// would take a task off. The reply's `removed` has the keys taken off.
+pub async fn replace_day_plan(
+    db: &Db,
+    ctx: Ctx,
+    day: Option<&str>,
+    items: &Value,
+    version: Option<&str>,
+) -> Result<Value> {
+    let list = plan_items(items)?;
+    in_ws!(db, ctx, |tx| async {
+        lock_plan(tx).await?;
+        let before = saved_plan(tx, ctx, day).await?;
+        let refused = match version {
+            Some(v) => (before["version"] != v).then_some("the plan changed since you read it"),
+            None => planned(&before)
+                .any(|b| !list.iter().any(|i| i["issueId"] == b["issueId"]))
+                .then_some("without a version, items can't take tasks off the plan"),
+        };
+        if let Some(why) = refused {
+            return Err(Error::Conflict(format!(
+                "Nothing was saved: {why}. {} Use add and remove to change single tasks, or send items again with this version and every task that should stay.",
+                describe(&before)
+            )));
+        }
+        replace(tx, ctx, day, items).await?;
+        let after = plan(tx, ctx, day).await?;
+        Ok(with_removed(&before, after))
+    })
+}
+
+/// Add (`[{issueId, slot}]`) and remove (issue ids) single tasks, leaving the
+/// rest of `day`'s plan alone. A new task goes last; one already planned moves
+/// to `slot` if given. `carry` first fills an unplanned day, as a read does.
+pub async fn change_day_plan(
+    db: &Db,
+    ctx: Ctx,
+    day: Option<&str>,
+    add: &Value,
+    remove: &[Uuid],
+    carry: bool,
+) -> Result<Value> {
+    plan_items(add)?;
+    in_ws!(db, ctx, |tx| async {
+        lock_plan(tx).await?;
+        let before = if carry {
+            plan(tx, ctx, day).await?
+        } else {
+            saved_plan(tx, ctx, day).await?
+        };
+        tx.exec(
+            &format!(
+                "DELETE FROM day_plan WHERE day = COALESCE(CAST(:day AS date), {TODAY})
+                   AND issue_id IN (SELECT CAST(v AS uuid) FROM jsonb_array_elements_text(CAST(:remove AS jsonb)) AS t(v))"
+            ),
+            &[
+                ("me", p(ctx.me)),
+                ("day", day.map(str::to_owned)),
+                ("remove", p(json!(remove))),
+            ],
+        )
+        .await?;
+        tx.exec(
+            &format!(
+                "WITH d AS (SELECT COALESCE(CAST(:day AS date), {TODAY}) AS day),
+                   x AS (SELECT CAST(e->>'issueId' AS uuid) AS issue_id, e->>'slot' AS slot, CAST(n AS integer) AS n
+                     FROM jsonb_array_elements(CAST(:add AS jsonb)) WITH ORDINALITY AS t(e, n))
+                 INSERT INTO day_plan (day, issue_id, slot, ord)
+                 SELECT d.day, x.issue_id, COALESCE(x.slot, cur.slot, 'must'),
+                   (SELECT COALESCE(max(o.ord), 0) FROM day_plan o WHERE o.day = d.day) + x.n
+                 FROM d CROSS JOIN x LEFT JOIN day_plan cur ON cur.day = d.day AND cur.issue_id = x.issue_id
+                 ON CONFLICT (workspace_id, day, issue_id) DO UPDATE SET slot = EXCLUDED.slot"
+            ),
+            &[
+                ("me", p(ctx.me)),
+                ("day", day.map(str::to_owned)),
+                ("add", p(add)),
+            ],
+        )
+        .await?;
+        let after = plan(tx, ctx, day).await?;
+        Ok(with_removed(&before, after))
+    })
+}
+
+/// One writer of a workspace's plan at a time, so a write sees the one before it.
+async fn lock_plan(tx: &mut dyn Tx) -> Result<()> {
+    tx.query(
+        "SELECT CAST(pg_advisory_xact_lock(hashtextextended('day_plan' || CAST(app_ws() AS text), 0)) AS text)",
+        &[],
+    )
+    .await?;
+    Ok(())
+}
+
+fn plan_items(items: &Value) -> Result<&Vec<Value>> {
     let Some(list) = items.as_array() else {
         return Err(bad("items must be an array"));
     };
     for it in list {
         only(it, &["issueId", "slot"])?;
     }
-    in_ws!(db, ctx, |tx| async {
-        let params = [
+    Ok(list)
+}
+
+async fn replace(tx: &mut dyn Tx, ctx: Ctx, day: Option<&str>, items: &Value) -> Result<()> {
+    tx.exec(
+        &format!(
+            "WITH d AS (SELECT COALESCE(CAST(:day AS date), {TODAY}) AS day),
+               x AS (SELECT CAST(e->>'issueId' AS uuid) AS issue_id, COALESCE(e->>'slot', 'must') AS slot,
+                 CAST(n AS integer) AS ord
+                 FROM jsonb_array_elements(CAST(:items AS jsonb)) WITH ORDINALITY AS t(e, n)),
+               gone AS (DELETE FROM day_plan dp USING d
+                 WHERE dp.day = d.day AND dp.issue_id NOT IN (SELECT issue_id FROM x))
+             INSERT INTO day_plan (day, issue_id, slot, ord)
+             SELECT d.day, x.issue_id, x.slot, x.ord FROM x, d
+             ON CONFLICT (workspace_id, day, issue_id) DO UPDATE SET slot = EXCLUDED.slot, ord = EXCLUDED.ord"
+        ),
+        &[
             ("me", p(ctx.me)),
             ("day", day.map(str::to_owned)),
             ("items", p(items)),
-        ];
-        tx.exec(
-            &format!(
-                "WITH d AS (SELECT COALESCE(CAST(:day AS date), {TODAY}) AS day),
-                   x AS (SELECT CAST(e->>'issueId' AS uuid) AS issue_id, COALESCE(e->>'slot', 'must') AS slot,
-                     CAST(n AS integer) AS ord
-                     FROM jsonb_array_elements(CAST(:items AS jsonb)) WITH ORDINALITY AS t(e, n)),
-                   gone AS (DELETE FROM day_plan dp USING d
-                     WHERE dp.day = d.day AND dp.issue_id NOT IN (SELECT issue_id FROM x))
-                 INSERT INTO day_plan (day, issue_id, slot, ord)
-                 SELECT d.day, x.issue_id, x.slot, x.ord FROM x, d
-                 ON CONFLICT (workspace_id, day, issue_id) DO UPDATE SET slot = EXCLUDED.slot, ord = EXCLUDED.ord"
-            ),
-            &params,
-        )
-        .await?;
-        plan(tx, ctx, day).await
-    })
+        ],
+    )
+    .await?;
+    Ok(())
+}
+
+fn planned(plan: &Value) -> impl Iterator<Item = &Value> {
+    plan["items"].as_array().into_iter().flatten()
+}
+
+fn with_removed(before: &Value, mut after: Value) -> Value {
+    let removed: Vec<_> = planned(before)
+        .filter(|b| !planned(&after).any(|a| a["issueId"] == b["issueId"]))
+        .map(|b| b["key"].clone())
+        .collect();
+    after["removed"] = json!(removed);
+    after
+}
+
+/// The saved plan in a sentence, for an agent whose write was refused.
+fn describe(plan: &Value) -> String {
+    let text = |v: &Value| v.as_str().unwrap_or("").to_owned();
+    let items: Vec<_> = planned(plan)
+        .map(|i| format!("{} ({})", text(&i["key"]), text(&i["slot"])))
+        .collect();
+    format!(
+        "The plan for {} is now {}, version {}.",
+        text(&plan["day"]),
+        if items.is_empty() {
+            "empty".into()
+        } else {
+            items.join(", ")
+        },
+        text(&plan["version"])
+    )
 }
 
 /// What needs the human, today's plan, and the active projects with their

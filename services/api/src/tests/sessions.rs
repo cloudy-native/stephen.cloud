@@ -434,7 +434,8 @@ async fn related_work_handoff_across_two_sessions_without_github() {
     let d = call!(c,t,s,"capture",{"project":"TIDE","text":"Unrelated ticket"});
     call!(c,t,s,"link",{"task":d["key"],"url":pr,"fixes":false});
     call!(c,t,s,"fast_follow",{"task":f["key"],"after":a["key"]});
-    call!(c,t,s,"plan_day",{"items":[{"task":a["key"]},{"task":d["key"]}]});
+    let version = call!(c, t, s, "plan_day", {})["version"].clone();
+    call!(c,t,s,"plan_day",{"items":[{"task":a["key"]},{"task":d["key"]}],"version":version});
     let started = call!(c,t,s,"start",{"task":a["key"]});
     assert_eq!(started["fastFollows"][0]["key"], f["key"]);
     call!(c,t,s,"log",{"task":a["key"],"next":"Sign the test build"});

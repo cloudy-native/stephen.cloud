@@ -58,11 +58,13 @@ async fn mcp_hides_shelved_projects_from_the_standup() {
         keys(&tide["items"])[0].clone(),
         keys(&book["items"])[0].clone(),
     );
-    call(
+    let (_, plan) = call("plan_day", json!({})).await;
+    let (err, r) = call(
         "plan_day",
-        json!({ "items": [{ "task": t }, { "task": b }] }),
+        json!({ "items": [{ "task": t }, { "task": b }], "version": plan["version"] }),
     )
     .await;
+    assert!(!err, "{r}");
 
     let (_, st) = call("standup", json!({})).await;
     assert!(
@@ -231,9 +233,134 @@ async fn related_work_is_project_local_ranked_and_readable() {
     for n in 0..4 {
         call!(c,t,s,"capture",{"project":"TIDE","text":format!("match {n}"),"links":[pr]});
     }
-    call!(c,t,s,"plan_day",{"items":[{"task":a["key"]}]});
+    let version = call!(c, t, s, "plan_day", {})["version"].clone();
+    call!(c,t,s,"plan_day",{"items":[{"task":a["key"]}],"version":version});
     let plan = call!(c, t, s, "plan_day", {});
     let matches = &plan["items"][0]["related"];
     assert_eq!(matches.as_array().unwrap().len(), 3);
     assert_eq!(matches[0]["key"], b["key"]);
+}
+
+#[tokio::test]
+async fn agents_dont_wipe_each_others_plan() {
+    let Some((c, t, s)) = mcp_client().await else {
+        return;
+    };
+    let mut k = Vec::new();
+    for n in 0..4 {
+        k.push(
+            call!(c, t, s, "capture", { "project": "TIDE", "text": format!("Plan {n}") })["key"]
+                .clone(),
+        );
+    }
+    let day = "2033-03-01";
+    // Start from an empty day, whatever carried over.
+    let read = call!(c, t, s, "plan_day", { "day": day });
+    let carried = keys(&read["items"]);
+    let one = call!(c, t, s, "plan_day", { "day": day, "items": [{ "task": k[0] }], "version": read["version"] });
+    assert_eq!(one["removed"], json!(carried));
+    // Another agent adds a task to the plan both have read.
+    let two = call!(c, t, s, "plan_day", { "day": day, "version": one["version"],
+        "items": [{ "task": k[0] }, { "task": k[1] }] });
+    assert_ne!(one["version"], two["version"]);
+
+    // A write from the older view is refused, with the plan as it is now.
+    for old in [one["version"].clone(), Value::Null] {
+        let (err, v) = tool(
+            &c.app,
+            &t,
+            &s,
+            "plan_day",
+            json!({ "day": day, "version": old, "items": [{ "task": k[0] }, { "task": k[2] }] }),
+        )
+        .await;
+        assert!(err, "{v}");
+        let why = v.to_string();
+        assert!(why.contains(k[1].as_str().unwrap()), "{why}");
+        assert!(why.contains(two["version"].as_str().unwrap()), "{why}");
+    }
+    let now = call!(c, t, s, "plan_day", { "day": day });
+    assert_eq!(now["version"], two["version"]);
+
+    // Without a version, a list that keeps every task can add and reorder.
+    let three = call!(c, t, s, "plan_day", { "day": day,
+        "items": [{ "task": k[1] }, { "task": k[0] }, { "task": k[2] }] });
+    assert_eq!(json!(keys(&three["items"])), json!([k[1], k[0], k[2]]));
+
+    // Single tasks: the rest stays, and the reply says what went.
+    let v = call!(c, t, s, "plan_day", { "day": day, "remove": [k[0]],
+        "add": [{ "task": k[3] }, { "task": k[2], "slot": "stretch" }] });
+    assert_eq!(json!(keys(&v["items"])), json!([k[1], k[3], k[2]]));
+    assert_eq!(v["removed"], json!([k[0]]));
+    // Adding a planned task with no slot leaves it where it is.
+    let again = call!(c, t, s, "plan_day", { "day": day, "add": [{ "task": k[2] }] });
+    assert_eq!(again["version"], v["version"]);
+
+    let (err, v) = tool(
+        &c.app,
+        &t,
+        &s,
+        "plan_day",
+        json!({ "day": day, "items": [], "add": [{ "task": k[0] }] }),
+    )
+    .await;
+    assert!(err, "{v}");
+}
+
+#[tokio::test]
+async fn plans_written_at_once_all_count() {
+    let Some((c, t, s)) = mcp_client().await else {
+        return;
+    };
+    let mut k = Vec::new();
+    for n in 0..4 {
+        k.push(
+            call!(c, t, s, "capture", { "project": "TIDE", "text": format!("At once {n}") })["key"]
+                .clone(),
+        );
+    }
+    let day = "2033-04-01";
+    let add = |key: Value| {
+        let (app, t, s) = (c.app.clone(), t.clone(), s.clone());
+        async move {
+            tool(
+                &app,
+                &t,
+                &s,
+                "plan_day",
+                json!({ "day": day, "add": [{ "task": key }] }),
+            )
+            .await
+        }
+    };
+    let done = tokio::join!(
+        add(k[0].clone()),
+        add(k[1].clone()),
+        add(k[2].clone()),
+        add(k[3].clone())
+    );
+    for (err, v) in [done.0, done.1, done.2, done.3] {
+        assert!(!err, "{v}");
+    }
+    let plan = keys(&call!(c, t, s, "plan_day", { "day": day })["items"]);
+    for key in &k {
+        assert!(plan.iter().any(|p| p == key.as_str().unwrap()), "{plan:?}");
+    }
+}
+
+#[tokio::test]
+async fn wrapping_up_adds_to_tomorrow() {
+    let Some((c, t, s)) = mcp_client().await else {
+        return;
+    };
+    let a = call!(c, t, s, "capture", { "project": "TIDE", "text": "First agent" })["key"].clone();
+    let b = call!(c, t, s, "capture", { "project": "TIDE", "text": "Second agent" })["key"].clone();
+    call!(c, t, s, "checkin", { "project": "TIDE" });
+    call!(c, t, s, "wrap_up", { "summary": "one", "planTomorrow": [{ "task": a }] });
+    call!(c, t, s, "checkin", { "project": "TIDE" });
+    let v = call!(c, t, s, "wrap_up", { "summary": "two", "planTomorrow": [{ "task": b, "slot": "stretch" }] });
+    let plan = keys(&v["tomorrow"]["items"]);
+    for key in [&a, &b] {
+        assert!(plan.iter().any(|p| p == key.as_str().unwrap()), "{plan:?}");
+    }
 }
