@@ -5,7 +5,7 @@ second for people outside your own team or organization, even at no charge, need
 ([license](../../LICENSE)). So the [README](../../README.md#deploy-to-aws) and the [install guide](../install.md) describe the
 first alone, and this page is for whoever runs the hosted one.
 
-It isn't deployed yet.
+It is deployed at app.stephen.cloud, with sign-ups closed.
 
 ## Settings
 
@@ -94,7 +94,16 @@ would have blocked it. With `STEPHEN_SIGNUPS=open` the rules block, with a 429 t
 (`services/api/src/edge.rs`). The deploy updates the Lambda only after CloudFront sends the header everywhere. Such calls still
 use up some of the API's shared request limit.
 
-It costs about $15 a month, plus $0.60 for each million requests. It doesn't stop an attack from many addresses, or a slow one.
+The firewall costs about $15 a month, plus $0.60 for each million requests. It doesn't stop an attack from many addresses, or a slow one.
+
+## Agent tokens
+
+One made-up token every few minutes would keep Aurora awake, and the firewall can't see a trickle. So a `free` stack signs the
+tokens, codes and refresh tokens it makes, and the API refuses any other without a query or a count in DynamoDB. The key is made in
+Secrets Manager ($0.40 a month) and reaches the API as `PIVOT_TOKEN_KEY`; without it a `free` API doesn't start.
+
+Tokens made before the stack had the key, or with another key, stop working: make a new token in Settings, or sign in again from the
+app. So don't replace the key without need. Your own stack has no key, and its tokens keep working.
 
 ## Releases
 

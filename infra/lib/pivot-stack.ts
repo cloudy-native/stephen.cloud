@@ -10,7 +10,7 @@ import { Auth } from "./constructs/auth";
 import { Backups } from "./constructs/backups";
 import { Database } from "./constructs/database";
 import { Events } from "./constructs/events";
-import { EdgeSecret, Firewall } from "./constructs/firewall";
+import { EdgeSecret, Firewall, TokenKey } from "./constructs/firewall";
 import { Importer } from "./constructs/importer";
 import { Live } from "./constructs/live";
 import { Web } from "./constructs/web";
@@ -107,6 +107,7 @@ export class PivotStack extends Stack {
       edgeSecret: edge?.value,
     });
     edge?.requireIn(this.api.handler, this.web.distribution);
+    if (cfg.plan === "free") new TokenKey(this, "TokenKey", cfg, this.api.handler);
     // OAuth metadata names the app's own address, which the API can't see behind CloudFront.
     this.api.handler.addEnvironment("PIVOT_URL", `https://${this.web.host}`);
     if (domainName) {

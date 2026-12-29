@@ -315,6 +315,7 @@ async fn authorize(
         .collect();
     let code = oauth::approve(
         &app.db,
+        &app.tokens,
         ctx,
         &oauth::Approval {
             name: &name,
@@ -360,9 +361,11 @@ async fn token(
     let issued = match get("grant_type") {
         "authorization_code" => {
             let (code, to, verifier) = (get("code"), get("redirect_uri"), get("code_verifier"));
-            awake(|| oauth::exchange(&app.db, code, client, to, verifier)).await
+            awake(|| oauth::exchange(&app.db, &app.tokens, code, client, to, verifier)).await
         }
-        "refresh_token" => awake(|| oauth::refresh(&app.db, get("refresh_token"), client)).await,
+        "refresh_token" => {
+            awake(|| oauth::refresh(&app.db, &app.tokens, get("refresh_token"), client)).await
+        }
         _ => {
             return refuse(
                 "unsupported_grant_type",

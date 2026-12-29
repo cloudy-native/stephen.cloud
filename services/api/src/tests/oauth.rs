@@ -72,7 +72,7 @@ async fn code(c: &Client, client: &str, allow: &str) -> String {
     q["code"].clone()
 }
 
-async fn exchange(app: &Router, client: &str, code: &str) -> Reply {
+pub async fn exchange(app: &Router, client: &str, code: &str) -> Reply {
     let pairs = [
         ("grant_type", "authorization_code"),
         ("client_id", client),
@@ -83,7 +83,7 @@ async fn exchange(app: &Router, client: &str, code: &str) -> Reply {
     token(app, &pairs).await
 }
 
-async fn refresh(app: &Router, client: &str, refresh: &str) -> Reply {
+pub async fn refresh(app: &Router, client: &str, refresh: &str) -> Reply {
     let pairs = [
         ("grant_type", "refresh_token"),
         ("client_id", client),
@@ -111,7 +111,7 @@ async fn works(app: &Router, access: &str) -> bool {
     mcp(app, access, None, ping).await.0 == StatusCode::OK
 }
 
-fn refused((s, _, v): Reply, error: &str) {
+pub fn refused((s, _, v): Reply, error: &str) {
     assert_eq!(
         (s, text(&v, "error")),
         (StatusCode::BAD_REQUEST, error),

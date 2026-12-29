@@ -61,6 +61,7 @@ fn base(url: &str) -> App {
         seen: Default::default(),
         free: false,
         edge: None,
+        tokens: Default::default(),
     }
 }
 

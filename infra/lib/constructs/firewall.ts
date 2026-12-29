@@ -145,6 +145,21 @@ export class Firewall extends Construct {
 }
 
 /**
+ * The key a hosted stack signs agents' tokens with, so that the API can refuse a made-up one without waking the database
+ * (services/db/src/token_key.rs). Replacing it ends every agent's connection.
+ */
+export class TokenKey extends Construct {
+  constructor(scope: Construct, id: string, cfg: AppConfig, handler: RustFunction) {
+    super(scope, id);
+    const secret = new Secret(this, "Secret", {
+      description: `${cfg.product}: signs the tokens agents use (${cfg.name})`,
+      generateSecretString: { passwordLength: 64, excludePunctuation: true },
+    });
+    handler.addEnvironment("PIVOT_TOKEN_KEY", secret.secretValue.unsafeUnwrap());
+  }
+}
+
+/**
  * The secret that proves a call came through CloudFront. API Gateway's own address can't have a firewall, so without
  * this anyone who learned it could go around the limits.
  */

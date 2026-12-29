@@ -66,8 +66,10 @@ first, so that traffic without an account never reaches the database and one wor
 - **A firewall, on a Free stack.** AWS WAF limits what each IP address can ask of CloudFront and of Cognito, and the API refuses
   calls that go around CloudFront ([how](hosted.md#firewall)).
 - **Request size.** The API refuses a body over 512 KB (`MAX_BODY` in `services/api/src/main.rs`).
-- **Tokens are checked for shape first.** `/mcp` refuses anything that isn't `pvt_` or `pvto_` and 64 hex digits before it
-  looks the token up, so junk can't wake Aurora.
+- **Tokens are checked before they are looked up.** `/mcp` and `/oauth/token` refuse anything that isn't the right prefix and
+  64 hex digits, so junk can't wake Aurora. On a Free stack a made-up token of the right shape can't either: the last 32
+  digits are an HMAC of the rest, made with a key only the API has (`services/db/src/token_key.rs`,
+  [more](hosted.md#agent-tokens)). On your own stack all 64 are random, and a made-up one costs a lookup.
 - **Text has a length cap.** Every text field people or agents write has a CHECK constraint (0020_limits adds the ones that
   were missing: project, milestone, profile and workspace names, labels, Done-when checks, place paths). A violation
   comes back as 400 naming the field.

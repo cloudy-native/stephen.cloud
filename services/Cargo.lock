@@ -1074,6 +1074,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "aws-config",
+ "aws-lc-rs",
  "aws-sdk-rdsdata",
  "serde",
  "serde_json",

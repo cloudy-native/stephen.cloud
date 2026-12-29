@@ -55,6 +55,7 @@ would break something:
 - **What browsers and files already hold**: `localStorage` keys, the demo's database, the `pivot-export` format, and the OAuth scopes
   `pivot:read` and `pivot:write` that connected apps ask for.
 - **`PIVOT_EDGE_SECRET`**, which a hosted stack's API checks to [refuse calls that skip CloudFront](design/hosted.md#firewall).
+- **`PIVOT_TOKEN_KEY`**, which a hosted stack's API signs agents' tokens with, to [refuse made-up ones without a query](design/hosted.md#agent-tokens).
 - **`PIVOT_API_RESERVE`**, with which `app.sh` tells CDK that the account can't [reserve Lambdas](design/hosted.md#two-stacks-side-by-side).
 - **`PIVOT_DB_NAME` and `PIVOT_DB_ADMIN`**, which `app.sh` passes to CDK so that it builds with the live database's names, and
   the tests' `PIVOT_TEST_PG`. Nobody sets these by hand, except the last.

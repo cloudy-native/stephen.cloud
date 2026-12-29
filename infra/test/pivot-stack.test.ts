@@ -346,6 +346,16 @@ describe("PivotStack", () => {
     assert.ok(api.DependsOn.includes(distId));
   });
 
+  it("gives only a hosted stack's API a key for agents' tokens", () => {
+    assert.ok(!JSON.stringify(t.toJSON()).includes("PIVOT_TOKEN_KEY"));
+    const free = synth("Pivot-hosted", "us-east-1", "app.example.com", undefined, undefined, "free");
+    const keys = Object.values(free.findResources("AWS::Lambda::Function")).flatMap(
+      (f: any) => f.Properties.Environment?.Variables?.PIVOT_TOKEN_KEY ?? [],
+    );
+    assert.equal(keys.length, 1);
+    assert.match(JSON.stringify(keys[0]), /resolve:secretsmanager/);
+  });
+
   it("refuses sign-ups in Cognito unless the settings open them, on any plan", () => {
     assert.equal(signUps({}), "closed");
     assert.equal(signUps({ STEPHEN_SIGNUPS: "" }), "closed");
