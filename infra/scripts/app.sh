@@ -11,6 +11,7 @@
 #   STEPHEN_STACK    name of the stack (default Stephen); another name is a separate copy with its own data
 #   STEPHEN_ACCOUNT  the AWS account number to insist on (optional)
 #   STEPHEN_PASSKEY_DOMAIN  the domain passkeys belong to, if it is a parent of STEPHEN_DOMAIN: see docs/design/hosted.md
+#   STEPHEN_MAIL_FROM  the address account mail comes from, through SES: see docs/design/hosted.md
 #   STEPHEN_PLAN     own (default), or free for the hosted app: see docs/design/hosted.md
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
@@ -115,6 +116,17 @@ if [ "$plan" = free ]; then
     fi
     echo "This account may run only $limit Lambdas at once, so none are reserved for the API. Deploy again once AWS raises it to 120 or more." >&2
     export PIVOT_API_RESERVE=none
+  fi
+fi
+
+# Mail through SES reaches nobody new while the account is in SES's sandbox, and nobody at all from an unverified domain.
+from=$(lower "${STEPHEN_MAIL_FROM:-none}")
+if [ "$from" != none ]; then
+  verified=$(aws sesv2 get-email-identity --region "$region" --email-identity "${from#*@}" --query VerifiedForSendingStatus --output text)
+  production=$(aws sesv2 get-account --region "$region" --query ProductionAccessEnabled --output text)
+  if [ "$verified" != True ] || [ "$production" != True ]; then
+    echo "SES can't send from $from to everyone yet (domain verified: $verified, out of the sandbox: $production). Until it can, leave STEPHEN_MAIL_FROM out and Cognito sends the mail itself." >&2
+    exit 1
   fi
 fi
 

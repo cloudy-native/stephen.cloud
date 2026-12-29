@@ -1,4 +1,4 @@
-import { CfnOutput, Duration, RemovalPolicy } from "aws-cdk-lib";
+import { CfnOutput, Duration, RemovalPolicy, Stack } from "aws-cdk-lib";
 import {
   AccountRecovery,
   FeaturePlan,
@@ -6,6 +6,7 @@ import {
   PasskeyUserVerification,
   UserPool,
   UserPoolClient,
+  UserPoolEmail,
 } from "aws-cdk-lib/aws-cognito";
 import { Construct } from "constructs";
 import { AppConfig } from "../config";
@@ -41,6 +42,14 @@ export class Auth extends Construct {
         emailSubject: "Your Stephen account",
         emailBody: `You can now sign in to Stephen at https://${props.webDomain}<br><br>Email: {username}<br>Temporary password: {####}<br><br>It works for 7 days. You choose your own when you sign in.`,
       },
+      ...(cfg.mailFrom && {
+        email: UserPoolEmail.withSES({
+          fromEmail: cfg.mailFrom,
+          fromName: cfg.product,
+          sesRegion: Stack.of(this).region,
+          sesVerifiedDomain: cfg.mailFrom.split("@")[1],
+        }),
+      }),
       signInAliases: { email: true },
       autoVerify: { email: true },
       keepOriginal: { email: true },

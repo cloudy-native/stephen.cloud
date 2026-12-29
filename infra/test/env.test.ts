@@ -60,7 +60,7 @@ describe("infra/.env", () => {
   });
 
   it("lets every script insist on one AWS account", () => {
-    assert.deepEqual(load("STEPHEN_ACCOUNT=111122223333\nSTEPHEN_PASSKEY_DOMAIN=example.com\n"), ["unset", "unset"]);
+    assert.deepEqual(load("STEPHEN_ACCOUNT=111122223333\nSTEPHEN_PASSKEY_DOMAIN=example.com\nSTEPHEN_MAIL_FROM=hello@example.com\n"), ["unset", "unset"]);
     for (const f of ["app.sh", "bootstrap.sh", "ops.sh", "website.sh"]) {
       assert.match(readFileSync(path.join(scripts, f), "utf8"), /^check_account$/m, f);
     }

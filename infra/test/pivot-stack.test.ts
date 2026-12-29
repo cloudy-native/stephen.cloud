@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { CertStack } from "../lib/cert-stack";
-import { appConfig, appDomain, dbSize, passkeyDomain, plan, region, reserveApi, signUps, stackName, type DbNames, type DbSize, type Plan, type SignUps } from "../lib/config";
+import { appConfig, appDomain, dbSize, mailFrom, passkeyDomain, plan, region, reserveApi, signUps, stackName, type DbNames, type DbSize, type Plan, type SignUps } from "../lib/config";
 import { PivotStack } from "../lib/pivot-stack";
 
 function fakeDir(file: string): string {
@@ -299,6 +299,27 @@ describe("PivotStack", () => {
       ExplicitAuthFlows: Match.arrayWith(["ALLOW_USER_SRP_AUTH", "ALLOW_USER_AUTH"]),
     });
     t.hasResourceProperties("AWS::Cognito::UserPool", { DeletionProtection: "ACTIVE" });
+  });
+
+  it("sends account mail through SES from the address in the settings, and through Cognito without one", () => {
+    assert.equal(mailFrom({}), undefined);
+    assert.equal(mailFrom({ STEPHEN_MAIL_FROM: "none" }), undefined);
+    assert.equal(mailFrom({ STEPHEN_MAIL_FROM: " Hello@Example.com " }), "hello@example.com");
+    for (const bad of ["example.com", "Stephen <hello@example.com>"]) {
+      assert.throws(() => mailFrom({ STEPHEN_MAIL_FROM: bad }), /must be an address/);
+    }
+    const pool = (tpl: Template): any => Object.values(tpl.findResources("AWS::Cognito::UserPool"))[0].Properties;
+    process.env.STEPHEN_MAIL_FROM = "hello@example.com";
+    let ses: any;
+    try {
+      ses = pool(synth("Stephen-hosted", "us-east-1", undefined, undefined, undefined, "free"));
+    } finally {
+      delete process.env.STEPHEN_MAIL_FROM;
+    }
+    assert.equal(ses.EmailConfiguration.EmailSendingAccount, "DEVELOPER");
+    assert.equal(ses.EmailConfiguration.From, "Stephen <hello@example.com>");
+    assert.match(JSON.stringify(ses.EmailConfiguration.SourceArn), /:ses:us-east-1:111111111111:identity\/example\.com/);
+    assert.equal(pool(t).EmailConfiguration, undefined);
   });
 
   it("puts a firewall in front of a hosted stack, which blocks once sign-ups are open", () => {
