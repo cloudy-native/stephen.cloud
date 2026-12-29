@@ -12,7 +12,11 @@ export default defineConfig({
   trailingSlash: "always",
   build: { format: "directory", inlineStylesheets: "always", assets: "_astro" },
   // Posts that moved. Each old address becomes a page that sends the reader on.
-  redirects: { "/blog/how-pivot-is-built/": "/blog/how-stephen-is-built/" },
+  redirects: {
+    "/blog/": "/docs/design/app/",
+    "/blog/how-stephen-is-built/": "/docs/design/app/",
+    "/blog/how-pivot-is-built/": "/docs/design/app/",
+  },
   prefetch: false,
   devToolbar: { enabled: false },
   compressHTML: true,

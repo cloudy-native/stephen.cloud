@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 408" role="img" aria-labelledby="title desc" font-family="system-ui, sans-serif">
+<title id="title">A slow read races a fast edit</title><desc id="desc">The save already finished when the old read arrives. The write counter catches what the pending count missed.</desc>
+<defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#485574"/></marker></defs>
+<rect width="480" height="408" fill="#f7f9fe"/>
+<text x="105" y="34" text-anchor="middle" fill="#3154cc" font-weight="700" font-size="19">Browser</text>
+<text x="375" y="34" text-anchor="middle" fill="#3154cc" font-weight="700" font-size="19">API</text>
+<path d="M105 50V346" fill="none" stroke="#cdd6e9" stroke-width="2" stroke-dasharray="5 5"/>
+<path d="M375 50V346" fill="none" stroke="#cdd6e9" stroke-width="2" stroke-dasharray="5 5"/>
+<path d="M105 92H374" fill="none" stroke="#485574" stroke-width="2" marker-end="url(#tip)"/>
+<text x="240" y="79" text-anchor="middle" fill="#172343" font-weight="500" font-size="17">Read at write count 7</text>
+<rect x="16" y="120" width="300" height="54" rx="11" fill="#fff0d5" stroke="none"/>
+<text x="166" y="153" text-anchor="middle" fill="#96500e" font-weight="650" font-size="17">Local edit raises count to 8</text>
+<path d="M105 209H374" fill="none" stroke="#485574" stroke-width="2" marker-end="url(#tip)"/>
+<text x="240" y="197" text-anchor="middle" fill="#172343" font-weight="500" font-size="17">Save the edit</text>
+<path d="M375 251H106" fill="none" stroke="#485574" stroke-width="2" marker-end="url(#tip)"/>
+<text x="240" y="239" text-anchor="middle" fill="#12674f" font-weight="500" font-size="17">Save succeeds</text>
+<path d="M375 313H106" fill="none" stroke="#485574" stroke-width="2" stroke-dasharray="5 5" marker-end="url(#tip)"/>
+<text x="240" y="285" text-anchor="middle" fill="#172343" font-weight="500" font-size="17">Earlier read arrives</text>
+<text x="240" y="305" text-anchor="middle" fill="#485574" font-weight="500" font-size="15">with the old title</text>
+<rect x="16" y="340" width="448" height="52" rx="11" fill="#eaf0ff" stroke="none"/>
+<text x="240" y="373" text-anchor="middle" fill="#3154cc" font-weight="700" font-size="18">7 ≠ 8   ·   Discard the older read</text>
+</svg>

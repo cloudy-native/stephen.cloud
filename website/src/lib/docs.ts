@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { Marked } from "marked";
 import { REPO_URL } from "../../../site";
 
@@ -36,6 +36,7 @@ export const DOCS: (DocPage & { group: string })[] = [
   { group: "Agents", file: "agents.md", href: "/docs/agents/", label: "Connect your agents", description: "Connect Claude Code, Cursor, Codex and other agents to Stephen over MCP." },
   { group: "Agents", file: "agent-tools.md", href: "/docs/agent-tools/", label: "Tools and command line", description: "Every MCP tool, resource and prompt Stephen offers agents, and the stephen command for scripts and CI." },
   { group: "Agents", file: "skills.md", href: "/docs/skills/", label: "Skills by example", description: "A conversation and a picture for each Stephen agent skill: standup, check-in, capture, plan my day, wrap up and more." },
+  { group: "Design", file: "design/app.md", href: "/docs/design/app/", label: "Inside the app", description: "Follow a task from a browser link to a saved change, through database wake-up, live updates, evidence and read-only sharing." },
   { group: "Help", file: "troubleshooting.md", href: "/docs/troubleshooting/", label: "Fix a problem", description: "What to do when an agent can't connect, GitHub doesn't move a task, or a notification doesn't come." },
 ];
 
@@ -107,6 +108,7 @@ function source(tag: string): string {
 }
 
 export function renderDoc(file: string, dir = "docs"): Rendered {
+  const folder = dirname(join(dir, file));
   const sections: Rendered["sections"] = [];
   let title = "";
   const md = new Marked({
@@ -119,13 +121,16 @@ export function renderDoc(file: string, dir = "docs"): Rendered {
         return `<h${depth} id="${id}">${inner}</h${depth}>\n`;
       },
       link({ href, tokens }) {
-        return `<a href="${siteLink(href, dir)}">${this.parser.parseInline(tokens)}</a>`;
+        return `<a href="${siteLink(href, folder)}">${this.parser.parseInline(tokens)}</a>`;
       },
     },
   });
-  // A post in blog/ names its pictures from there, so they also show on GitHub.
+  // Resolve relative picture paths from the Markdown file, including nested chapters.
   const html = (md.parse(readFileSync(join(ROOT, dir, file), "utf8")) as string)
-    .replace(/(src|href)="\.\.\/docs\/images\//g, '$1="images/')
+    .replace(/(src|srcset|href)="([^"]*images\/[^"]+)"/g, (tag, attr, path) => {
+      const target = join(folder, path);
+      return target.startsWith("docs/images/") ? `${attr}="${target.slice(5)}"` : tag;
+    })
     .replace(/<img [^>]*>/g, image)
     .replace(/<source [^>]*>/g, source)
     .replace(/(src|srcset|href)="images\//g, '$1="/docs/images/');

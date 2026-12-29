@@ -13,21 +13,33 @@ describe("docs links", () => {
     expect(siteLink("../README.md#commands")).toEndWith("/blob/main/README.md#commands");
     expect(siteLink("https://bun.sh")).toBe("https://bun.sh");
   });
-  test("work from the blog folder too", () => {
-    expect(siteLink("../docs/install.md", "blog")).toBe("/docs/install/");
-    expect(siteLink("../LICENSE", "blog")).toEndWith("/blob/main/LICENSE");
+  test("work from nested chapters too", () => {
+    expect(siteLink("../install.md", "docs/design")).toBe("/docs/install/");
+    expect(siteLink("../../LICENSE", "docs/design")).toEndWith("/blob/main/LICENSE");
   });
   test("fail the build when the file is gone", () => {
     expect(() => siteLink("nope.md")).toThrow("missing file");
   });
-  test("pictures get an address and a size, from the blog folder and for diagrams too", () => {
-    const { html } = renderDoc("how-stephen-is-built.md", "blog");
-    expect(html).toMatch(/<img width="600" height="\d+" loading="lazy" src="\/docs\/images\/blog-parts\.svg"/);
-    expect(html).not.toContain("../docs/images");
+  test("pictures get an address and a size, including architecture diagrams", () => {
+    const { html } = renderDoc("design/app.md");
+    expect(html).toMatch(/<img width="600" height="\d+" loading="lazy" src="\/docs\/images\/app-parts\.svg"/);
+    expect(html).toContain('/docs/images/app-workspaces.svg');
+    expect(html).toContain('id="secure-by-design"');
+    expect(html).toContain('id="keeping-workspaces-apart"');
     expect(svgSize('<svg viewBox="0 0 480 500">')).toEqual([480, 500]);
   });
   test("section ids follow GitHub's rule", () => {
     expect(slug("claude.ai (web, mobile, Claude Desktop)")).toBe("claudeai-web-mobile-claude-desktop");
+  });
+  test("nested design chapters resolve sibling docs, source files and diagrams", () => {
+    const page = DOCS.find((d) => d.file === "design/app.md")!;
+    expect(siteLink("design/app.md")).toBe(page.href);
+    const { html, sections } = renderDoc(page.file);
+    expect(html).toContain('href="/docs/agent-tools/"');
+    expect(html).toContain('/blob/main/web/src/app/store.ts"');
+    expect(html).toMatch(/<img width="600" height="\d+" loading="lazy" src="\/docs\/images\/app-race\.svg"/);
+    expect(html).not.toContain('src="../images/');
+    for (const { id } of sections) expect(html).toContain(`<h2 id="${id}">`);
   });
 });
 
