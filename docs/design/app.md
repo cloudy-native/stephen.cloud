@@ -22,7 +22,8 @@ once signed in.
 
 What each step takes on the smallest database is in [How fast Stephen is](../speed.md).
 
-If Aurora is asleep, the API answers 503 and the app shows "Waking Stephen" and tries again. `/mcp` and `/oauth/token`
+If the initial online workspace load takes two seconds, the app shows "Waking Stephen" while the request continues.
+A 503 shows the dialog immediately, confirms a database resume and triggers a retry. `/mcp` and `/oauth/token`
 wait up to about 20 seconds instead, because agents don't retry well.
 
 ## Shapes and colours

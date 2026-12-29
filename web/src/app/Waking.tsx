@@ -33,7 +33,7 @@ export function quoteOfTheDay(d = new Date()): [string, string] {
   return QUOTES[day % QUOTES.length];
 }
 
-export default function Waking() {
+export default function Waking(props: { confirmed: boolean }) {
   const [text, by] = quoteOfTheDay();
   let el!: HTMLDivElement;
   holdFocus(() => el);
@@ -56,9 +56,9 @@ export default function Waking() {
       </svg>
       <h2 id="wk-title">Waking Stephen…</h2>
       <p class="muted" id="wk-why">
-        After a long idle break the database pauses itself, so it costs nothing while nobody's using it. The first
-        request back wakes it up, which takes about 15 seconds. Nothing you just did is lost: it saves as soon as
-        the database is awake.
+        {props.confirmed
+          ? "The database paused after a period of inactivity. It usually takes about 15 seconds to wake up. Your work will save automatically."
+          : "Your workspace is still loading. After a break, the database may take about 15 seconds to wake up."}
       </p>
       <div class="wk-bar" aria-hidden="true">
         <span />
