@@ -75,12 +75,35 @@ pub async fn move_attachment(db: &Db, ctx: Ctx, id: Uuid, comment: Option<Uuid>)
     })
 }
 
-/// The names of files uploaded for this task that are on no note yet, in the order given. All of them, or an error.
-pub(crate) async fn loose_attachments(
+/// The names of files for a check, if all of them can go on it.
+pub async fn check_files(db: &Db, ctx: Ctx, issue: Uuid, ids: &[Uuid]) -> Result<Vec<String>> {
+    in_ws!(db, ctx, |tx| async {
+        loose_attachments(tx, issue, ids).await
+    })
+}
+
+/// What a note says: its words, or the names of its files when it has none.
+pub(crate) async fn note_body(
     tx: &mut dyn Tx,
     issue: Uuid,
-    ids: &[Uuid],
-) -> Result<Vec<String>> {
+    body: &str,
+    files: &[Uuid],
+) -> Result<String> {
+    let names = loose_attachments(tx, issue, files).await?;
+    Ok(match body.trim().is_empty() && !names.is_empty() {
+        true => format!("Attached {}", names.join(", ")),
+        false => body.to_owned(),
+    })
+}
+
+/// The names of files uploaded for this task that are on no note yet, in the order given. All of them, or an error.
+async fn loose_attachments(tx: &mut dyn Tx, issue: Uuid, ids: &[Uuid]) -> Result<Vec<String>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    if ids.len() > 20 {
+        return Err(bad("at most 20 files together"));
+    }
     let names: Vec<String> = json(
         tx.query(
             "SELECT CAST(COALESCE(jsonb_agg(a.name ORDER BY f.n), '[]') AS text)
@@ -98,6 +121,9 @@ pub(crate) async fn loose_attachments(
 }
 
 pub(crate) async fn put_on_note(tx: &mut dyn Tx, comment: &Value, ids: &[Uuid]) -> Result<()> {
+    if ids.is_empty() {
+        return Ok(());
+    }
     tx.exec(
         "UPDATE attachments SET comment_id = CAST(:comment AS uuid)
          WHERE id IN (SELECT CAST(x AS uuid) FROM jsonb_array_elements_text(CAST(:ids AS jsonb)) x)",

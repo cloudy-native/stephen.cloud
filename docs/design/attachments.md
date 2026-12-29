@@ -41,6 +41,13 @@ sequenceDiagram
   show if it is the evidence.
 - Files are not scanned for viruses.
 
+## Agents
+
+`attach` signs the same upload address, and `open_file` the same download address, under the token's workspace. A read-only token can
+open files but not attach. `log` and `verify` then take the ids, and refuse one that is another task's or already on a note. The bytes
+don't go through MCP, which would put them in the agent's context and in a Lambda. Nothing checks that they arrived: an agent that skips the
+upload leaves a file that doesn't open.
+
 ## Limits
 
 `enforce_file_quota` refuses the row, so before anything is sent. The numbers are in `plan_limit()`.

@@ -106,6 +106,8 @@ A note can carry files, and so can a check: a screenshot is often the best evide
 
 Pictures show in place, and open larger when you press them. Other files download. **×** takes a file off, and undo puts it back.
 
+Agents can do both too: [attach a file](agent-tools.md#files) to their work log or as evidence, and open the ones you attached.
+
 A file can be up to 100 MB. On the Free plan it is 10 MB, and 100 MB for all of them; files you remove make room within a day, and those
 of a deleted task after 30 days. People with a [share link](#share-a-project) don't see files.
 

@@ -21,6 +21,7 @@ use std::time::Duration;
 use uuid::Uuid;
 
 mod artifacts;
+mod attachments;
 mod builds;
 mod history;
 mod home;
@@ -313,7 +314,7 @@ rules (follow them), how the human likes to work (`human`: fit your pace, update
 it), where the last session stopped (tell the human first), what needs the human, what they answered, \
 and the next ready tasks. Then: `start` a task before \
 working on it (if it warns that another session has it, ask first), `log` what you did and found, `link` PRs and commits, `artifact` for outputs worth \
-finding again. When a step needs the human (a device, an account, a decision), call `needs_you` with \
+finding again, and `attach` screenshots and other files. When a step needs the human (a device, an account, a decision), call `needs_you` with \
 the step, where it happens, and choices for a decision; record a reply given to you with `answer`. Finish with `verify` (evidence for each Done-when check) or `done`. Capture stray \
 ideas with `capture` (kind spark). Tasks and projects come with a `url` that opens them in Stephen: \
 give it when you mention one to the human or in a pull request. End with `wrap_up`. When the human asks what changed or who changed \
@@ -422,6 +423,8 @@ tools! {
     "get" => tasks::{get_tool, get},
     "start" => tasks::{start_tool, start},
     "log" => tasks::{log_tool, log},
+    "attach" => attachments::{attach_tool, attach},
+    "open_file" => attachments::{open_file_tool, open_file},
     "link" => tasks::{link_tool, link},
     "needs_you" => tasks::{needs_you_tool, needs_you},
     "answer" => tasks::{answer_tool, answer},
@@ -457,6 +460,7 @@ tools! {
 const READ_ONLY: &[&str] = &[
     "whats_next",
     "get",
+    "open_file",
     "search",
     "where",
     "standup",

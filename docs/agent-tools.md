@@ -21,12 +21,14 @@ app, for a message to you or a pull request description.
 | `where` | Where a project's work lives, and whether this device can reach it. |
 | `capture` ✎ | A task or bug from one sentence (with optional Done-when checks, track, milestone, `priority`, `links` to attach and the task keys it is `blockedBy`), or a new idea (`kind: "spark"`). It files everything or nothing. |
 | `start` ✎ | Move a task to Doing and claim it for this session. Returns the task’s `fastFollows` and your answer if you gave one. Fails, naming who, if another agent's session holds it; `takeOver: true` takes it, only when you say so. A claim lapses when its session wraps up or goes an hour without touching the task. |
-| `log` ✎ | Work-log entry: `did`, `found`, `next`. |
+| `log` ✎ | Work-log entry: `did`, `found`, `next`, and `files` from `attach`. |
+| `attach` ✎ | Make room for a file (`name`, `type`, exact `size` in bytes) and get the address to send it to. See [Files](#files). |
+| `open_file` | A file's name, type and size, and a `url` to download it from for 15 minutes. `files` on `get` has the ids. |
 | `link` ✎ / `unlink` ✎ | Attach or remove a PR, commit, branch, doc, deploy or URL. For a shared PR call `link` separately on each approved ticket with `fixes: true`. For context use `fixes: false`. Omission keeps an existing choice and defaults to true on new PR links. |
 | `fast_follow` ✎ | With `task: "TIDE-2", after: "TIDE-1"`, suggest TIDE-2 after TIDE-1 without blocking it. Repeat with `on: false` to remove. Both must belong to the same project. On `get`, `fastFollows` shows the other task with direction `next` or `after`. |
 | `needs_you` ✎ | Hand a step to the human, with `where` it happens (a device, an account, or "Decide"). For a decision, 2 to 4 `choices` become buttons on Home. You get a [notification](devices.md#get-a-notification-when-an-agent-needs-you) if you turned them on. |
 | `answer` ✎ | Record what you told the agent about a step: done, or what you decided. The task goes back to Ready with your answer. |
-| `verify` ✎ | Record evidence for Done-when checks; moves the task to Verify, or on to Done with `close: true` once every check has evidence. |
+| `verify` ✎ | Record evidence for Done-when checks, in words, with `files` from `attach`, or both; moves the task to Verify, or on to Done with `close: true` once every check has evidence. |
 | `done` ✎ / `drop` ✎ | Move a task to Done (warns if checks lack evidence), or let it go with a reason or the task that supersedes it. |
 | `update` ✎ / `block` ✎ | Edit a task (title, priority, track, milestone, checks, status, rank); record that one task blocks another. |
 | `wait_for_build` ✎ | Make a task wait for a GitHub Actions workflow: its file (`workflow`) and the branch, tag or full commit hash (`ref`), or the address of one run. It is blocked until a run passes, whose files become its artifacts. If the run fails, a task in Ready or Doing goes to Needs you with the job that failed, and comes back when it runs again. `remove: true` stops waiting. Needs [GitHub connected](github.md). |
@@ -58,6 +60,19 @@ tokens), `builds` (builds and releases), `rules` (a project's brief, rules or st
 
 Log entries, links and other changes made in a session are listed under that session only. If there are more sessions than
 `limit`, the reply has a `next`; pass it as `before` for the older ones.
+
+### Files
+
+An agent attaches a screenshot or a log in three steps:
+
+1. `attach` with the task and the file's `name`, `type` and exact `size`.
+2. Send the file to `upload.url` with `upload.headers`, within 15 minutes:
+   `curl -fsS -T shot.png -H 'content-type: image/png' '<url>'`.
+3. Pass `file.id` in `files` to `log`, or to a check in `verify`. A check given only files gets their names as evidence.
+
+The file goes straight to storage, so the agent needs a way to send it: a shell, and a network that allows `*.amazonaws.com`. A chat app
+without one can't attach or open files. The [limits](tasks.md#attach-pictures-and-files) are the ones you have. An agent can't
+take a file off.
 
 ### Related work
 
