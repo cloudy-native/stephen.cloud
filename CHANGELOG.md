@@ -3,6 +3,16 @@
 What changed in each version of Pivot, newest first. Published at [pivot.dinsor.org/releases](https://pivot.dinsor.org/releases/).
 New versions are added by [scripts/release.ts](scripts/release.ts) from the "Release notes" section of merged pull requests.
 
+## 1.9.0 (2026-12-29)
+
+- Shared boards fit the screen without sideways scrolling and use the same compact controls as the project workspace.
+- Shared tickets show project, track, milestone, due date, type, priority, labels and timestamps in labeled rows.
+- Agents can see open tickets that share a pull request, an exact build run or a dependency when planning your day.
+- Show how Stephen guides a day across AI projects
+- Restore related-work planning, fast follows and handoffs to main
+- Show the same app update notice on shared read-only pages
+- Fix missing planning results when Stephen connects late in Codex by adding an optional recovery helper.
+
 ## 1.8.0 (2026-12-27)
 
 - Share a project with a link: anyone who has it can read the project without an account, and follow along live.
