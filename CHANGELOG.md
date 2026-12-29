@@ -3,6 +3,15 @@
 What changed in each version of Pivot, newest first. Published at [pivot.dinsor.org/releases](https://pivot.dinsor.org/releases/).
 New versions are added by [scripts/release.ts](scripts/release.ts) from the "Release notes" section of merged pull requests.
 
+## 1.11.0 (2026-12-29)
+
+- Delete your account and all its data in Settings.
+- The privacy page says what Stephen stores, who can read it, and how long backups keep a copy after you delete your account.
+- Files on tasks open at a short address that never expires, so you can copy it into a note or a pull request. Only someone signed in to your workspace can open it.
+- Agents can give you that address for any file.
+- Open /info on your app's address to see which version, date and commit it runs.
+- Fix slow responses for people and agents in Asia, the Middle East and Africa by answering from servers closer to them.
+
 ## 1.10.0 (2026-12-29)
 
 - Agents can attach screenshots and other files to their work log or as evidence, and open the ones you attached.
