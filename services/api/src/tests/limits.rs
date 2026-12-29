@@ -262,3 +262,48 @@ async fn a_free_workspace_holds_300_tasks_besides_the_demo() {
         "{e}"
     );
 }
+
+/// A made-up token of the right shape is refused with the database out of reach; one made with the stack's key gets as
+/// far as the lookup, and fails there.
+#[tokio::test]
+async fn made_up_tokens_never_reach_a_hosted_database() {
+    let hosted = |url: &str| {
+        router(App {
+            free: true,
+            tokens: db::TokenKey::new("s3cret"),
+            ..base(url)
+        })
+    };
+    let app = hosted("postgres://nobody@127.0.0.1:1/none");
+    let ping = json!({ "jsonrpc": "2.0", "id": 1, "method": "ping" });
+    let made_up = "a".repeat(64);
+    for prefix in ["pvt_", "pvto_"] {
+        let (s, _, b) = mcp(&app, &format!("{prefix}{made_up}"), None, ping.clone()).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED, "{b}");
+    }
+    let (code, refresh) = (format!("pvtc_{made_up}"), format!("pvtr_{made_up}"));
+    for (code, refresh) in [(&*code, &*refresh), ("pvtc_1", "pvtr_1")] {
+        oauth::refused(oauth::exchange(&app, "x", code).await, "invalid_grant");
+        oauth::refused(oauth::refresh(&app, "x", refresh).await, "invalid_grant");
+    }
+
+    // Tokens the stack made itself work, all four kinds.
+    let Some(mut c) = signed_in_empty().await else {
+        return;
+    };
+    c.app = hosted(&std::env::var("PIVOT_TEST_PG").unwrap());
+    let (s, t) = c
+        .call("POST", "/api/tokens", Some(json!({ "name": "t" })))
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{t}");
+    let personal = oauth::text(&t, "token");
+    let (client, t) = oauth::connect(&c, "write").await;
+    let (s, _, t) = oauth::refresh(&c.app, &client, oauth::text(&t, "refresh_token")).await;
+    assert_eq!(s, StatusCode::OK, "{t}");
+    for token in [personal, oauth::text(&t, "access_token")] {
+        let (s, _, b) = mcp(&c.app, token, None, ping.clone()).await;
+        assert_eq!(s, StatusCode::OK, "{b}");
+        let (s, _, b) = mcp(&app, token, None, ping.clone()).await;
+        assert_eq!(s, StatusCode::INTERNAL_SERVER_ERROR, "{b}");
+    }
+}

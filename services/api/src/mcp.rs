@@ -125,14 +125,6 @@ pub async fn awake<T, F: Future<Output = db::Result<T>>>(f: impl Fn() -> F) -> d
     f().await
 }
 
-/// `pvt_` (personal) or `pvto_` (OAuth) and 64 hex digits, as `pivot::create_token` and `oauth` make them.
-fn token_shaped(token: &str) -> bool {
-    let rest = token
-        .strip_prefix(db::oauth::ACCESS_PREFIX)
-        .or_else(|| token.strip_prefix(pivot::TOKEN_PREFIX));
-    rest.is_some_and(|r| r.len() == 64 && r.bytes().all(|b| b.is_ascii_hexdigit()))
-}
-
 const PER_MINUTE: u64 = 60;
 const PER_DAY: u64 = 2000;
 
@@ -179,8 +171,8 @@ async fn authenticate(app: &App, headers: &HeaderMap) -> Result<Call, Response> 
                 "send a Stephen access token as Authorization: Bearer pvt_...",
             )
         })?;
-    // Nothing that can't be a Stephen token reaches the database, so junk can't keep it awake.
-    if !token_shaped(token) {
+    // Nothing that can't be a Stephen token reaches the database, so made-up ones can't keep it awake.
+    if !pivot::may_be_ours(&app.tokens, token) {
         return Err(unauthorized(
             app,
             Some("invalid_token"),
@@ -199,7 +191,7 @@ async fn authenticate(app: &App, headers: &HeaderMap) -> Result<Call, Response> 
             .insert(header::RETRY_AFTER, HeaderValue::from(wait));
         return Err(r);
     }
-    let (ctx, write, first) = match awake(|| pivot::token_ctx(&app.db, token)).await {
+    let (ctx, write, first) = match awake(|| pivot::token_ctx(&app.db, &app.tokens, token)).await {
         Ok(Some(found)) => found,
         Ok(None) => {
             return Err(unauthorized(

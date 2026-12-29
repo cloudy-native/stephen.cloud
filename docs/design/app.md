@@ -557,7 +557,7 @@ Each account gets a workspace. What happens if a query forgets to filter by work
 ## What this doesn't cover
 
 - **Owner access.** Identity lookups, provisioning, migrations, backups, file cleanup, account deletion and recovery need broader database privileges. The API drops them for workspace transactions. [Tests](../../services/db/tests/tenancy.rs) guard the exceptions. The AWS account owner still controls the data.
-- **Shared capacity.** One workspace can slow another. Public deployments can apply workspace quotas, per-IP firewall rules and limits of 60 calls per minute and 2,000 per day per agent token.
+- **Shared capacity.** One workspace can slow another. Public deployments can apply workspace quotas, per-IP firewall rules and limits of 60 calls per minute and 2,000 per day per agent token. They also refuse made-up agent tokens without asking the database.
 - **Audit status.** No external firm has audited Stephen. [Report a problem](https://github.com/cloudy-native/stephen.cloud/issues).
 
 ## Try these interactions

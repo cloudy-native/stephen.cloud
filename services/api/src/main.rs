@@ -61,6 +61,8 @@ struct App {
     free: bool,
     /// What CloudFront sends to prove a call came through it (PIVOT_EDGE_SECRET); None: any call will do.
     edge: Option<Arc<str>>,
+    /// Makes and checks agents' tokens. It holds a key on a hosted stack (PIVOT_TOKEN_KEY).
+    tokens: db::TokenKey,
 }
 
 /// The largest request body: a 100,000-character description, all of it in 4-byte characters, and then some.
@@ -373,6 +375,12 @@ async fn main() -> Result<(), lambda_http::Error> {
         }),
         Err(_) => None,
     };
+    let free = std::env::var("PIVOT_PLAN").is_ok_and(|p| p == "free");
+    let tokens = match std::env::var("PIVOT_TOKEN_KEY") {
+        Ok(key) if !key.is_empty() => db::TokenKey::new(&key),
+        _ if free => return Err("a hosted stack needs PIVOT_TOKEN_KEY".into()),
+        _ => db::TokenKey::default(),
+    };
     let sign_ins: Option<Arc<dyn account::SignIns>> = match std::env::var("USER_POOL_ID") {
         Ok(pool) => Some(Arc::new(account::Cognito {
             client: aws_sdk_cognitoidentityprovider::Client::new(
@@ -396,8 +404,9 @@ async fn main() -> Result<(), lambda_http::Error> {
         ))),
         ctx_cache: Default::default(),
         seen: Default::default(),
-        free: std::env::var("PIVOT_PLAN").is_ok_and(|p| p == "free"),
+        free,
         edge: std::env::var("PIVOT_EDGE_SECRET").ok().map(Into::into),
+        tokens,
     }))
     .await
 }

@@ -3,7 +3,7 @@
 //! workspace of the person who allowed it; every token it ever yields finds
 //! its workspace through that row and nothing in the request.
 
-use crate::{Db, Result, Tx, finish, json, p, repo::Ctx};
+use crate::{Db, Result, TokenKey, Tx, finish, json, p, repo::Ctx};
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -19,14 +19,6 @@ const CODE_MINUTES: u32 = 5;
 /// How long the tokens before a refresh still work, so that a lost response
 /// or a request already under way doesn't cut the client off.
 pub const GRACE_SECS: u32 = 60;
-
-fn secret(prefix: &str) -> String {
-    format!(
-        "{prefix}{}{}",
-        Uuid::new_v4().simple(),
-        Uuid::new_v4().simple()
-    )
-}
 
 /// SHA-256 of a parameter, hex, in SQL (as `pivot::HASH`).
 fn hash(param: &str) -> String {
@@ -45,8 +37,8 @@ pub struct Approval<'a> {
 }
 
 /// The caller lets an app in: returns the one-time code for it.
-pub async fn approve(db: &Db, ctx: Ctx, a: &Approval<'_>) -> Result<String> {
-    let code = secret(CODE_PREFIX);
+pub async fn approve(db: &Db, key: &TokenKey, ctx: Ctx, a: &Approval<'_>) -> Result<String> {
+    let code = key.make(CODE_PREFIX);
     let mut tx = db.begin_as(ctx).await?;
     let r = async {
         // Approvals nobody came back for.
@@ -107,12 +99,13 @@ async fn workspace_of(db: &Db, token: &str) -> Result<Option<Uuid>> {
 /// since one of the two was not the client.
 pub async fn exchange(
     db: &Db,
+    key: &TokenKey,
     code: &str,
     client_id: &str,
     redirect_uri: &str,
     verifier: &str,
 ) -> Result<Option<Tokens>> {
-    if !code.starts_with(CODE_PREFIX) {
+    if !key.may_be_ours(CODE_PREFIX, code) {
         return Ok(None);
     }
     let Some(ws) = workspace_of(db, code).await? else {
@@ -147,7 +140,7 @@ pub async fn exchange(
         if row["ok"] != true {
             return Ok(None);
         }
-        issue(&mut *tx, &row).await.map(Some)
+        issue(&mut *tx, key, &row).await.map(Some)
     }
     .await;
     finish(tx, r).await
@@ -156,8 +149,13 @@ pub async fn exchange(
 /// Exchange a refresh token for a new pair. The one before the latest still
 /// works for `GRACE_SECS`; after that, using it ends the connection, because
 /// two parties hold it.
-pub async fn refresh(db: &Db, token: &str, client_id: &str) -> Result<Option<Tokens>> {
-    if !token.starts_with(REFRESH_PREFIX) {
+pub async fn refresh(
+    db: &Db,
+    key: &TokenKey,
+    token: &str,
+    client_id: &str,
+) -> Result<Option<Tokens>> {
+    if !key.may_be_ours(REFRESH_PREFIX, token) {
         return Ok(None);
     }
     let Some(ws) = workspace_of(db, token).await? else {
@@ -186,7 +184,7 @@ pub async fn refresh(db: &Db, token: &str, client_id: &str) -> Result<Option<Tok
             revoke(&mut *tx, &row).await?;
             return Ok(None);
         }
-        issue(&mut *tx, &row).await.map(Some)
+        issue(&mut *tx, key, &row).await.map(Some)
     }
     .await;
     finish(tx, r).await
@@ -202,10 +200,10 @@ async fn revoke(tx: &mut dyn Tx, row: &Value) -> Result<()> {
     Ok(())
 }
 
-async fn issue(tx: &mut dyn Tx, row: &Value) -> Result<Tokens> {
+async fn issue(tx: &mut dyn Tx, key: &TokenKey, row: &Value) -> Result<Tokens> {
     let t = Tokens {
-        access: secret(ACCESS_PREFIX),
-        refresh: secret(REFRESH_PREFIX),
+        access: key.make(ACCESS_PREFIX),
+        refresh: key.make(REFRESH_PREFIX),
         scope: row["scope"].as_str().unwrap_or("read").to_owned(),
     };
     tx.exec(

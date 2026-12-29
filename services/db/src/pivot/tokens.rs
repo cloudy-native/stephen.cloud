@@ -7,12 +7,14 @@ pub const TOKEN_PREFIX: &str = "pvt_";
 pub(super) const HASH: &str = "encode(sha256(convert_to(:token, 'UTF8')), 'hex')";
 
 /// A new token for the caller; the secret is returned once.
-pub async fn create_token(db: &Db, ctx: Ctx, name: &str, scope: &str) -> Result<Value> {
-    let secret = format!(
-        "{TOKEN_PREFIX}{}{}",
-        Uuid::new_v4().simple(),
-        Uuid::new_v4().simple()
-    );
+pub async fn create_token(
+    db: &Db,
+    key: &TokenKey,
+    ctx: Ctx,
+    name: &str,
+    scope: &str,
+) -> Result<Value> {
+    let secret = key.make(TOKEN_PREFIX);
     in_ws!(db, ctx, |tx| async {
         let mut v: Value = json(
             tx.query(
@@ -65,11 +67,16 @@ pub async fn revoke_token(db: &Db, ctx: Ctx, id: Uuid) -> Result<()> {
     })
 }
 
+/// Whether an agent's token could be one of ours, which needs no query.
+pub fn may_be_ours(key: &TokenKey, token: &str) -> bool {
+    key.may_be_ours(TOKEN_PREFIX, token) || key.may_be_ours(oauth::ACCESS_PREFIX, token)
+}
+
 /// Who a bearer token belongs to (admin lookup: the token picks the
 /// workspace), whether made in Settings or by OAuth sign-in. Returns the
 /// context, whether it may write, and whether this is its first use.
-pub async fn token_ctx(db: &Db, token: &str) -> Result<Option<(Ctx, bool, bool)>> {
-    if !token.starts_with(TOKEN_PREFIX) && !token.starts_with(oauth::ACCESS_PREFIX) {
+pub async fn token_ctx(db: &Db, key: &TokenKey, token: &str) -> Result<Option<(Ctx, bool, bool)>> {
+    if !may_be_ours(key, token) {
         return Ok(None);
     }
     let row = db

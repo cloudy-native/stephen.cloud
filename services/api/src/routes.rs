@@ -370,7 +370,7 @@ async fn create_token(
     let scope = t.scope.as_deref().unwrap_or("write");
     Ok((
         StatusCode::CREATED,
-        Json(pivot::create_token(&app.db, ctx, t.name.trim(), scope).await?),
+        Json(pivot::create_token(&app.db, &app.tokens, ctx, t.name.trim(), scope).await?),
     ))
 }
 

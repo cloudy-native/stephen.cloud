@@ -26,10 +26,12 @@ pub mod repo;
 pub mod seed;
 pub mod sessions;
 pub mod sqlsplit;
+mod token_key;
 pub mod tracked;
 
 pub use data_api::DataApi;
 use repo::{Agent, Ctx};
+pub use token_key::TokenKey;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
