@@ -56,6 +56,8 @@ struct Call {
     /// The id the client sends as Mcp-Session-Id. It stays the same for the
     /// whole connection.
     connection: Option<Uuid>,
+    /// The chat this call belongs to, from a client that says. It outlives the connection.
+    conversation: Option<Uuid>,
     /// The Stephen session that is live on it: a check-in after a wrap-up opens a new one.
     session: Option<Uuid>,
 }
@@ -63,12 +65,16 @@ struct Call {
 impl Call {
     /// Find the live session. An id that has none is kept, and refused where it is used.
     async fn find_session(&mut self, app: &App) -> db::Result<()> {
-        if let Some(c) = self.connection {
-            self.session = Some(
+        self.session = match (self.conversation, self.connection) {
+            (Some(chat), c) => pivot::conversation_session(&app.db, self.ctx, chat, c).await?,
+            (None, Some(c)) => Some(
                 pivot::live_session(&app.db, self.ctx, c)
                     .await?
                     .unwrap_or(c),
-            );
+            ),
+            (None, None) => None,
+        };
+        if self.session.is_some() {
             // So the history can say which agent did it.
             if let Some(agent) = &mut self.ctx.agent {
                 agent.session = self.session;
@@ -76,6 +82,14 @@ impl Call {
         }
         Ok(())
     }
+}
+
+/// The chat a tool call belongs to. Codex connects again between prompts, and sends in `_meta` its `threadId` and, in
+/// newer versions, `sessionId`: the thread its subagents share. A fork of a chat has ids of its own.
+fn conversation(params: &Value) -> Option<Uuid> {
+    let id = |k: &str| params["_meta"][k].as_str()?.parse::<Uuid>().ok();
+    let thread = id("threadId")?;
+    Some(id("sessionId").unwrap_or(thread))
 }
 
 /// 401, pointing at the OAuth metadata: this is what makes claude.ai and
@@ -208,6 +222,7 @@ async fn authenticate(app: &App, headers: &HeaderMap) -> Result<Call, Response> 
         ctx,
         write,
         connection,
+        conversation: None,
         session: None,
     })
 }
@@ -508,6 +523,7 @@ async fn call_tool(app: &App, call: &mut Call, params: &Value) -> Value {
     }
     let ran = async {
         if !READ_ONLY.contains(&name) {
+            call.conversation = conversation(params);
             call.find_session(app).await?;
         }
         run_tool(app, call, name, &args).await
@@ -566,6 +582,17 @@ mod tests {
         assert_eq!(v["next"][0]["refs"][0]["url"], "https://a.example");
         assert_eq!(v["next"][0]["external"]["url"], "https://jira.example");
         assert_eq!(v["tracks"][0].get("url"), None);
+    }
+
+    #[test]
+    fn a_chat_is_known_by_its_codex_ids() {
+        let (a, b) = (Uuid::from_u128(1), Uuid::from_u128(2));
+        let of = |meta: Value| conversation(&json!({ "name": "log", "_meta": meta }));
+        assert_eq!(of(json!({ "threadId": a })), Some(a));
+        assert_eq!(of(json!({ "threadId": a, "sessionId": b })), Some(b));
+        assert_eq!(of(json!({ "sessionId": b })), None);
+        assert_eq!(of(json!({ "threadId": "main" })), None);
+        assert_eq!(conversation(&json!({ "name": "log" })), None);
     }
 
     #[test]

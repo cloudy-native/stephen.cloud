@@ -15,6 +15,14 @@ Clients keep that id for as long as they are connected, which can be days. So it
 connection (`sessions.connection`), so each keeps its own summary, log and links. `DELETE /mcp` ends the live one and never
 wipes a summary.
 
+Codex may connect again between two prompts of the same chat, which gives it a new `Mcp-Session-Id`. It also names the chat in
+the `_meta` of each tool call: `threadId`, and in newer versions `sessionId`, the thread that a chat's subagents share. For
+those calls the chat finds the session, not the connection (`pivot::conversation_session`, `sessions.conversation`,
+0034_conversations.sql): its open session, else the open one of this connection that no chat has yet, else its last. So
+its claims, log and `wrap_up` stay in one session, and two chats, or a chat and its fork, never share one, even on a shared connection.
+The id counts only for the member whose token sent it. The session that each new connection opens stays empty if the chat
+already has one. Clients that name no chat go by the connection.
+
 `capture` can set the priority, Done-when checks, links and blockers of a new task in the same call. They are saved in one
 transaction, so a bad link or blocker leaves no half-filed task.
 
