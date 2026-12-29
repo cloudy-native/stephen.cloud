@@ -3,6 +3,18 @@
 What changed in each version of Pivot, newest first. Published at [pivot.dinsor.org/releases](https://pivot.dinsor.org/releases/).
 New versions are added by [scripts/release.ts](scripts/release.ts) from the "Release notes" section of merged pull requests.
 
+## 1.10.0 (2026-12-29)
+
+- Agents can attach screenshots and other files to their work log or as evidence, and open the ones you attached.
+- Attach pictures and files to a task's notes: pick them, paste a screenshot, or drop them in.
+- Use a picture or file as evidence for a Done-when check.
+- Free workspaces hold 100 MB of files, up to 10 MB each.
+- Fix missing wake-up feedback when the workspace takes more than two seconds to load.
+- Fix Codex being refused its own task on the next prompt of the same chat.
+- Fix agents removing each other's tasks from the day's plan when they save an older copy of it.
+- Agents can add or remove single tasks on the day's plan without resending all of it.
+- Wrapping up a session adds to tomorrow's plan instead of replacing it.
+
 ## 1.9.0 (2026-12-29)
 
 - Shared boards fit the screen without sideways scrolling and use the same compact controls as the project workspace.
