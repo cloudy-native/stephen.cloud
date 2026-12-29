@@ -1,5 +1,5 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
-import { filesIn, fileSize, fileUrls, isPicture, sendFile } from "../data/files";
+import { fileHref, filesIn, fileSize, fileUrls, isPicture, sendFile } from "../data/files";
 import type { Attachment } from "../data/types";
 import { Icon } from "./bits";
 import { repo, toast } from "./store";
@@ -91,20 +91,28 @@ function FileLink(props: { file: Attachment }) {
     () => (isPicture(props.file) ? props.file.id : null),
     (id) => void (id && urlOf(id).then(setSrc, () => setGone(true))),
   );
-  const open = async () => {
-    // Opened at once, while the browser still counts it as your press; the address follows.
-    const tab = isPicture(props.file) ? window.open("", "_blank") : null;
-    if (tab) tab.opener = null;
+  const download = async () => {
     try {
-      const url = await urlOf(props.file.id);
-      (tab ?? window).location.assign(url);
+      // Storage says to save it, so the app stays.
+      window.location.assign(await urlOf(props.file.id));
     } catch (e) {
-      tab?.close();
       toast(`Couldn't open ${props.file.name}: ${e instanceof Error ? e.message : e}`, undefined, true);
     }
   };
   return (
-    <button type="button" class={{ file: true, picture: !!src() && !gone() }} title={`${props.file.name}, ${fileSize(props.file.size)}`} onClick={() => void open()}>
+    <a
+      class={{ file: true, picture: !!src() && !gone() }}
+      href={fileHref(props.file)}
+      target="_blank"
+      rel="noopener"
+      title={`${props.file.name}, ${fileSize(props.file.size)}`}
+      onClick={(e) => {
+        // A picture opens on its page, as does anything with ⌘ or Ctrl held. A plain press on another file saves it.
+        if (isPicture(props.file) || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        void download();
+      }}
+    >
       <Show
         when={!gone() && src()}
         fallback={
@@ -128,7 +136,7 @@ function FileLink(props: { file: Attachment }) {
           />
         )}
       </Show>
-    </button>
+    </a>
   );
 }
 

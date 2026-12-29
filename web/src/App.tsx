@@ -4,6 +4,7 @@ import { createSignal, lazy, Loading, Match, onSettled, Show, Switch } from "sol
 import { Authorize, isAuthorizePage } from "./auth/Authorize";
 import { AuthScreens } from "./auth/AuthScreens";
 import { justDeleted } from "./auth/deleted";
+import { fileAt } from "./data/files";
 import { forget } from "./data/push";
 import { HELP_LINKS } from "./links";
 import { Logo } from "./Logo";
@@ -12,6 +13,7 @@ import { ROUTE_KEY } from "./routeKey";
 type Session = { state: "loading" } | { state: "signedOut" } | { state: "signedIn"; email: string };
 
 const Workspace = lazy(() => import("./app/Workspace"), { export: "Workspace" });
+const FilePage = lazy(() => import("./app/FilePage"), { export: "FilePage" });
 const Security = lazy(() => import("./auth/Security"), { export: "Security" });
 
 export function App(props: { signUpsClosed: boolean }) {
@@ -50,6 +52,11 @@ export function App(props: { signUpsClosed: boolean }) {
       <Match when={isAuthorizePage() && email()}>
         {(email) => <Authorize email={email()} onSignOut={() => signOut()} />}
       </Match>
+      <Match when={fileAt(location.pathname) && email()}>
+        <Loading fallback={<p>Loading…</p>}>
+          <FilePage />
+        </Loading>
+      </Match>
       <Match when={email()}>
         {(email) => {
           document.getElementById("root")!.classList.add("app");
@@ -81,6 +88,11 @@ function SignedOut(props: { signUpsClosed: boolean }) {
       <Show when={isAuthorizePage()}>
         <p class="lede">
           <b>An app wants to connect to your Stephen.</b> Sign in to choose what it may do.
+        </p>
+      </Show>
+      <Show when={fileAt(location.pathname)}>
+        <p class="lede">
+          <b>Sign in to open this file.</b>
         </p>
       </Show>
       <p class="lede">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { filesIn, fileSize, fileUrls, sendFile } from "../src/data/files";
+import { fileAt, fileHref, filesIn, fileSize, fileUrls, sendFile } from "../src/data/files";
 import type { FilesApi } from "../src/data/repo";
 import type { Attachment } from "../src/data/types";
 
@@ -8,7 +8,7 @@ const saved: Attachment = { id: "f1", issueId: "i1", commentId: null, name: "a.p
 function api(over: Partial<FilesApi> = {}): FilesApi {
   return {
     create: async () => ({ file: saved, upload: { url: "https://files.example/x", headers: { "content-type": "image/png" } } }),
-    url: async (id) => ({ url: `https://files.example/${id}` }),
+    url: async (id) => ({ ...saved, url: `https://files.example/${id}` }),
     move: async () => saved,
     ...over,
   };
@@ -32,7 +32,7 @@ describe("files", () => {
     let asked = 0;
     let at = 0;
     let fail = false;
-    const urls = fileUrls(api({ url: async () => (asked++, fail ? Promise.reject(new Error("no")) : { url: `u${asked}` }) }), () => at);
+    const urls = fileUrls(api({ url: async () => (asked++, fail ? Promise.reject(new Error("no")) : { ...saved, url: `u${asked}` }) }), () => at);
     expect([await urls("f1"), await urls("f1")]).toEqual(["u1", "u1"]);
     expect(await urls("f1", true)).toBe("u2");
     at = 14 * 60_000;
@@ -49,6 +49,14 @@ describe("files", () => {
     expect(filesIn(data(["Files"]))).toEqual([file]);
     expect(filesIn(data(["text/plain", "Files"]))).toEqual([]);
     expect(filesIn(null)).toEqual([]);
+  });
+
+  it("gives a file an address that says its name and is found by its id", () => {
+    const id = "0485a2f4-a60d-4fd0-b9f6-d7b4f77e48d4";
+    const href = fileHref({ id, name: "Shot 1/2 50%?#.png" });
+    expect(href).toBe(`/files/${id}/Shot%201%2F2%2050%25%3F%23.png`);
+    expect([href, `/files/${id}`, `/files/${id}/renamed.png`].map(fileAt)).toEqual([id, id, id]);
+    expect(["/", "/t/PIVO-1", "/files/", "/files/x/a.png", `/files/${id}0/a.png`, `/x/files/${id}`].map(fileAt)).toEqual([null, null, null, null, null, null]);
   });
 
   it("writes sizes as people read them", () => {

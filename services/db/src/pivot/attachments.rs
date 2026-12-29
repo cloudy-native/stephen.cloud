@@ -18,7 +18,8 @@ pub async fn create_attachment(db: &Db, ctx: Ctx, issue: Uuid, body: &Value) -> 
         .filter(|c| !c.is_control())
         .take(200)
         .collect();
-    if name.is_empty() {
+    // "." and ".." would be steps in the file's address.
+    if name.is_empty() || name == "." || name == ".." {
         return Err(bad("a file needs a name"));
     }
     let size = body["size"].as_i64().unwrap_or(0);

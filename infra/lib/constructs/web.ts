@@ -63,10 +63,10 @@ export function contentSecurityPolicy(region: string, liveOrigin: string, filesO
   ].join("; ");
 }
 
-// Paths without a file extension are client-side routes: serve index.html.
-const SPA_REWRITE = `function handler(event) {
+// Paths without a file extension are client-side routes: serve index.html. So is /files/<id>/<name>, whose name has one.
+export const SPA_REWRITE = `function handler(event) {
   var req = event.request;
-  if (req.uri.indexOf('.') === -1) { req.uri = '/index.html'; }
+  if (req.uri.indexOf('.') === -1 || req.uri.indexOf('/files/') === 0) { req.uri = '/index.html'; }
   return req;
 }`;
 

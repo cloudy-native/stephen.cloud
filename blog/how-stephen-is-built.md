@@ -129,7 +129,7 @@ There are five layers.
    can't point at another workspace's project, even by accident.
 4. **Secrets are tied to their workspace.** A stored Jira token or GitHub key copied into another workspace won't decrypt.
 5. **Files open one at a time.** Files on tasks are in private storage. The API finds a file in your workspace first, then gives your
-   browser an address for it that works for 15 minutes.
+   browser an address for it that works for 15 minutes. The link you copy is a different one: it asks for your sign-in each time.
 
 [Tests](../services/api/src/tests/tenancy.rs) set one workspace against another. The attacker tries every app route that takes
 an id, and every MCP tool, with the other's ids. Nothing may come back and nothing may change. They run against a real

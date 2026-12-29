@@ -23,7 +23,7 @@ app, for a message to you or a pull request description.
 | `start` ✎ | Move a task to Doing and claim it for this session. Returns the task’s `fastFollows` and your answer if you gave one. Fails, naming who, if another agent's session holds it; `takeOver: true` takes it, only when you say so. A claim lapses when its session wraps up or goes an hour without touching the task. |
 | `log` ✎ | Work-log entry: `did`, `found`, `next`, and `files` from `attach`. |
 | `attach` ✎ | Make room for a file (`name`, `type`, exact `size` in bytes) and get the address to send it to. See [Files](#files). |
-| `open_file` | A file's name, type and size, and a `url` to download it from for 15 minutes. `files` on `get` has the ids. |
+| `open_file` | A file's name, type and size, a `url` to download it from for 15 minutes, and its `page` in the app. `files` on `get` has the ids. |
 | `link` ✎ / `unlink` ✎ | Attach or remove a PR, commit, branch, doc, deploy or URL. For a shared PR call `link` separately on each approved ticket with `fixes: true`. For context use `fixes: false`. Omission keeps an existing choice and defaults to true on new PR links. |
 | `fast_follow` ✎ | With `task: "TIDE-2", after: "TIDE-1"`, suggest TIDE-2 after TIDE-1 without blocking it. Repeat with `on: false` to remove. Both must belong to the same project. On `get`, `fastFollows` shows the other task with direction `next` or `after`. |
 | `needs_you` ✎ | Hand a step to the human, with `where` it happens (a device, an account, or "Decide"). For a decision, 2 to 4 `choices` become buttons on Home. You get a [notification](devices.md#get-a-notification-when-an-agent-needs-you) if you turned them on. |
@@ -73,6 +73,9 @@ An agent attaches a screenshot or a log in three steps:
 The file goes straight to storage, so the agent needs a way to send it: a shell, and a network that allows `*.amazonaws.com`. A chat app
 without one can't attach or open files. The [limits](tasks.md#attach-pictures-and-files) are the ones you have. An agent can't
 take a file off.
+
+`page` on each file is its address in the app. It never expires and only opens for someone signed in to the workspace, so it is the
+one to give people or write down. `url` is not: anyone who has it can read the file until it runs out.
 
 ### Change the day's plan
 
