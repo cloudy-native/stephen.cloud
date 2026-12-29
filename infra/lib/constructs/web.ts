@@ -126,7 +126,8 @@ export class Web extends Construct {
     this.distribution = new Distribution(this, "Cdn", {
       comment: `${cfg.product} web (${cfg.name})`,
       defaultRootObject: "index.html",
-      priceClass: PriceClass.PRICE_CLASS_100,
+      // 100 has no edges in Asia: calls from Bangkok went by way of Europe.
+      priceClass: PriceClass.PRICE_CLASS_200,
       httpVersion: HttpVersion.HTTP2_AND_3,
       ...(domain && { domainNames: [domain.name], certificate: domain.certificate }),
       defaultBehavior: {
