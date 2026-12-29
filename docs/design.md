@@ -107,7 +107,7 @@ Each has a page of its own, in [`design/`](design):
 
 | Page | About |
 | --- | --- |
-| [The app](design/app.md) | Addresses, saving a change, rendering Markdown, the logo |
+| [Inside the app](design/app.md) | Architecture, startup, saving and undo, live updates, shared views and workspace isolation |
 | [Agents](design/agents.md) | A tool call, sessions, what passes between sessions and to you |
 | [Accounts](design/accounts.md) | Sign-in, tokens, workspaces, limits |
 | [Files on tasks](design/attachments.md) | Pictures and files on notes and as evidence: where they are, who can read them, limits |

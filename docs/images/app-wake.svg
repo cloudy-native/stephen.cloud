@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 330" role="img" aria-labelledby="title desc" font-family="system-ui, sans-serif">
+<title id="title">Three startup signals</title><desc id="desc">A timer changes the message. Only the server response triggers the database retry.</desc>
+<defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#485574"/></marker></defs>
+<rect width="480" height="330" fill="#f7f9fe"/>
+<rect x="14" y="16" width="452" height="90" rx="11" fill="#ffffff" stroke="#cdd6e9"/>
+<text x="30" y="50" text-anchor="start" fill="#172343" font-weight="700" font-size="17">Fast response</text>
+<text x="30" y="76" text-anchor="start" fill="#485574" font-weight="450" font-size="15">Loading…</text>
+<path d="M208 61h26" fill="none" stroke="#485574" stroke-width="2" marker-end="url(#tip)"/>
+<text x="350" y="67" text-anchor="middle" fill="#12674f" font-weight="650" font-size="16">Open the workspace</text>
+<rect x="14" y="120" width="452" height="90" rx="11" fill="#ffffff" stroke="#cdd6e9"/>
+<text x="30" y="154" text-anchor="start" fill="#172343" font-weight="700" font-size="17">Still waiting</text>
+<text x="30" y="180" text-anchor="start" fill="#485574" font-weight="450" font-size="15">After two seconds</text>
+<path d="M208 165h26" fill="none" stroke="#485574" stroke-width="2" marker-end="url(#tip)"/>
+<text x="350" y="171" text-anchor="middle" fill="#3154cc" font-weight="650" font-size="16">Show a possible wake</text>
+<rect x="14" y="224" width="452" height="90" rx="11" fill="#ffffff" stroke="#cdd6e9"/>
+<text x="30" y="258" text-anchor="start" fill="#172343" font-weight="700" font-size="17">HTTP 503</text>
+<text x="30" y="284" text-anchor="start" fill="#485574" font-weight="450" font-size="15">As soon as it arrives</text>
+<path d="M208 269h26" fill="none" stroke="#485574" stroke-width="2" marker-end="url(#tip)"/>
+<text x="350" y="275" text-anchor="middle" fill="#96500e" font-weight="650" font-size="16">Confirm wake and retry</text>
+</svg>
