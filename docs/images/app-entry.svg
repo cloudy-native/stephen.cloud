@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 427" role="img" aria-labelledby="title desc" font-family="system-ui, sans-serif">
+<title id="title">Two ways into Stephen</title><desc id="desc">A share opens a reader. A signed-in workspace loads a snapshot and Today before following a task address.</desc>
+<defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#485574"/></marker></defs>
+<rect width="480" height="427" fill="#f7f9fe"/>
+<rect x="118" y="18" width="244" height="68" rx="11" fill="#eaf0ff" stroke="none"/>
+<text x="240" y="45" text-anchor="middle" fill="#3154cc" font-weight="700" font-size="18">Open Stephen</text>
+<text x="240" y="69" text-anchor="middle" fill="#172343" font-weight="450" font-size="16">main.tsx</text>
+<path d="M240 86V104H122V128" fill="none" stroke="#485574" stroke-width="2" marker-end="url(#tip)"/>
+<path d="M240 104H358V128" fill="none" stroke="#485574" stroke-width="2" marker-end="url(#tip)"/>
+<rect x="14" y="130" width="216" height="68" rx="11" fill="#fff0d5" stroke="none"/>
+<text x="122" y="157" text-anchor="middle" fill="#96500e" font-weight="700" font-size="18">/shared</text>
+<text x="122" y="181" text-anchor="middle" fill="#172343" font-weight="450" font-size="16">Read the link fragment</text>
+<rect x="250" y="130" width="216" height="68" rx="11" fill="#eaf0ff" stroke="none"/>
+<text x="358" y="157" text-anchor="middle" fill="#3154cc" font-weight="700" font-size="18">Workspace</text>
+<text x="358" y="181" text-anchor="middle" fill="#172343" font-weight="450" font-size="16">Check the session</text>
+<path d="M122 198V234" fill="none" stroke="#485574" stroke-width="2" marker-end="url(#tip)"/>
+<path d="M358 198V234" fill="none" stroke="#485574" stroke-width="2" marker-end="url(#tip)"/>
+<rect x="14" y="236" width="216" height="68" rx="11" fill="#e0f5ed" stroke="none"/>
+<text x="122" y="263" text-anchor="middle" fill="#12674f" font-weight="700" font-size="18">Shared project</text>
+<text x="122" y="287" text-anchor="middle" fill="#172343" font-weight="450" font-size="16">GET requests only</text>
+<rect x="250" y="236" width="216" height="68" rx="11" fill="#eaf0ff" stroke="none"/>
+<text x="358" y="263" text-anchor="middle" fill="#3154cc" font-weight="700" font-size="18">Private snapshot</text>
+<text x="358" y="287" text-anchor="middle" fill="#172343" font-weight="450" font-size="16">Tasks, people, projects</text>
+<path d="M358 304V338" fill="none" stroke="#485574" stroke-width="2" marker-end="url(#tip)"/>
+<rect x="250" y="340" width="216" height="68" rx="11" fill="#e0f5ed" stroke="none"/>
+<text x="358" y="367" text-anchor="middle" fill="#12674f" font-weight="700" font-size="18">Today + route</text>
+<text x="358" y="391" text-anchor="middle" fill="#172343" font-weight="450" font-size="16">Open the task</text>
+<text x="122" y="357" text-anchor="middle" fill="#485574" font-weight="500" font-size="17">The reader never</text>
+<text x="122" y="381" text-anchor="middle" fill="#485574" font-weight="500" font-size="17">loads the private</text>
+<text x="122" y="405" text-anchor="middle" fill="#485574" font-weight="500" font-size="17">workspace store.</text>
+</svg>

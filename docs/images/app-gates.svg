@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 457" role="img" aria-labelledby="title desc" font-family="system-ui, sans-serif">
+<title id="title">Prerequisites join and checks fork</title><desc id="desc">The build and design task feed the start gate. The screenshot and review are separate closing checks.</desc>
+<defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#485574"/></marker></defs>
+<rect width="480" height="457" fill="#f7f9fe"/>
+<text x="240" y="33" text-anchor="middle" fill="#172343" font-weight="700" font-size="19">Before work starts</text>
+<rect x="14" y="53" width="214" height="68" rx="11" fill="#e0f5ed" stroke="none"/>
+<text x="121" y="80" text-anchor="middle" fill="#12674f" font-weight="700" font-size="18">Design task</text>
+<text x="121" y="104" text-anchor="middle" fill="#172343" font-weight="450" font-size="16">Done</text>
+<rect x="252" y="53" width="214" height="68" rx="11" fill="#fff0d5" stroke="none"/>
+<text x="359" y="80" text-anchor="middle" fill="#96500e" font-weight="700" font-size="18">Build</text>
+<text x="359" y="104" text-anchor="middle" fill="#172343" font-weight="450" font-size="16">Still running</text>
+<path d="M121 121V147H240V173" fill="none" stroke="#485574" stroke-width="2" marker-end="url(#tip)"/>
+<path d="M359 121V147H240" fill="none" stroke="#485574" stroke-width="2" stroke-dasharray="5 5" marker-end="url(#tip)"/>
+<rect x="119" y="175" width="242" height="68" rx="11" fill="#eaf0ff" stroke="none"/>
+<text x="240" y="202" text-anchor="middle" fill="#3154cc" font-weight="700" font-size="18">Release notes</text>
+<text x="240" y="226" text-anchor="middle" fill="#172343" font-weight="450" font-size="16">Ready · waiting on build</text>
+<path d="M240 243V270H121V296" fill="none" stroke="#485574" stroke-width="2" stroke-dasharray="5 5" marker-end="url(#tip)"/>
+<path d="M240 270H359V296" fill="none" stroke="#485574" stroke-width="2" stroke-dasharray="5 5" marker-end="url(#tip)"/>
+<rect x="14" y="298" width="214" height="68" rx="11" fill="#e0f5ed" stroke="none"/>
+<text x="121" y="325" text-anchor="middle" fill="#12674f" font-weight="700" font-size="18">Screenshot</text>
+<text x="121" y="349" text-anchor="middle" fill="#172343" font-weight="450" font-size="16">Evidence added</text>
+<rect x="252" y="298" width="214" height="68" rx="11" fill="#fff0d5" stroke="none"/>
+<text x="359" y="325" text-anchor="middle" fill="#96500e" font-weight="700" font-size="18">Review</text>
+<text x="359" y="349" text-anchor="middle" fill="#172343" font-weight="450" font-size="16">Evidence missing</text>
+<path d="M121 366V391H240V410" fill="none" stroke="#485574" stroke-width="2" marker-end="url(#tip)"/>
+<path d="M359 366V391H240" fill="none" stroke="#485574" stroke-width="2" stroke-dasharray="5 5" marker-end="url(#tip)"/>
+<text x="240" y="438" text-anchor="middle" fill="#172343" font-weight="700" font-size="19">Before work closes</text>
+</svg>
