@@ -192,6 +192,8 @@ ul.sessions p { font-size: 13px; }
 .inlineform input:not([type=date]) { flex: 1; min-width: 120px; }
 .box.danger { border-color: color-mix(in srgb, var(--danger) 40%, var(--edge)); }
 .dangerbtn { color: var(--danger); }
+.deleteaccount { display: grid; gap: 12px; margin-top: 10px; }
+#delete-account .dangerbtn, .deleteaccount .err { color: var(--danger); }
 
 /* Task panel */
 .panel .starred { color: #e8890c; }

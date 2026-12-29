@@ -25,3 +25,10 @@ them. Stephen only reads from GitHub and Linear, and doesn't store the token.
 **Export** is in a project's **Project** tab, and in **Settings** for everything. JSON holds it all, except what is in [attached files](tasks.md#attach-pictures-and-files), which it lists by name: projects, tasks, notes,
 links, places, artifacts, sessions and history. CSV gives you the tasks, or the history, for a spreadsheet. The file is made in
 your browser. Agent tokens and Jira credentials are never in it.
+
+## Delete your account
+
+**Settings → Delete account** deletes your sign-in and your whole workspace, history included, after you type your email address. It
+can't be undone, so export first if you want a copy. Agents and share links stop working at once, and other open tabs sign out.
+If you connected GitHub, delete the GitHub App there yourself. Backups keep a copy for a while: the
+[privacy page](https://stephen.cloud/privacy/#delete) says how long.

@@ -123,6 +123,11 @@ export interface Repository {
   updateProfile(patch: ProfilePatch): Promise<User>;
   /** Files on tasks; null offline, where there is nowhere to keep them. */
   files: FilesApi | null;
+  /** Null offline, where there is no account. */
+  account: {
+    /** Delete it and everything it has. `confirm`: its email address, as typed. */
+    delete(confirm: string): Promise<void>;
+  } | null;
   /** Personal access tokens for MCP clients; null offline. */
   tokens: {
     list(): Promise<Token[]>;

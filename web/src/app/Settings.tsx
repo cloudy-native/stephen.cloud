@@ -6,6 +6,7 @@ import type { Token } from "../data/types";
 import { RELEASES_URL } from "../links";
 import { setTheme, theme, THEMES } from "../theme";
 import { CopyBlock } from "./bits";
+import { DeleteAccount } from "./DeleteAccount";
 import { ExportButtons } from "./Export";
 import { GitHub } from "./GitHub";
 import { animateHistory } from "./motion";
@@ -123,6 +124,7 @@ export function Settings() {
         </p>
         <ExportButtons />
       </section>
+      <DeleteAccount />
       <p class="muted small">
         Stephen {VERSION.trim()} ·{" "}
         <a href={RELEASES_URL} target="_blank" rel="noopener">

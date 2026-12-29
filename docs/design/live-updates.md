@@ -31,6 +31,8 @@ sequenceDiagram
 - **DynamoDB, not Aurora**, holds tickets, connections, versions and each account's workspace (`services/live/src/lib.rs` has
   the keys). An open tab that is only waiting never wakes the database.
 - **Viewers with a [share link](sharing.md#live-updates)** follow along the same way, with tickets and connections of their own.
+- **A deleted account's tabs** are told once more, then disconnected. Their next call gets 410, and they sign out
+  ([how](accounts.md#deleting-an-account)).
 - **Failure is harmless.** The write is already saved. Announcing it gets 2 seconds at most, and an error is only logged.
 - **A failed read is tried again** after 2, 10 and 30 seconds (`web/src/data/retry.ts`), then waits for the next change or
   check. It never goes on for ever, so it can't keep the database awake.

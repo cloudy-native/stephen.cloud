@@ -2,6 +2,7 @@ import { Amplify } from "aws-amplify";
 import { render } from "@solidjs/web";
 import { fetchAuthSession } from "aws-amplify/auth";
 import { App } from "./App";
+import { signedOutByDeletion } from "./auth/deleted";
 import { useBackend } from "./data/backend";
 
 interface RuntimeConfig {
@@ -51,6 +52,7 @@ export async function boot(root: HTMLElement) {
         if (!t) throw new Error("Not signed in");
         return t.toString();
       },
+      onGone: () => void signedOutByDeletion(),
     });
   }
   render(() => <App signUpsClosed={cfg.signUps === "closed"} />, root);

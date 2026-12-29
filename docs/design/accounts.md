@@ -58,6 +58,41 @@ The workspace always comes from who is calling. Row-level security confines each
 tenant tables include it. [Workspaces and tenancy](../../README.md#workspaces-and-tenancy) in the README has the full list and
 the tests that hold it.
 
+## Deleting an account
+
+**Settings → Delete account** asks for the account's email address, typed, and calls `DELETE /api/account`
+(`services/api/src/account.rs`). Only a signed-in person can: agents have no tool for it. The API takes the account from the ID
+token, never from the request, and goes in this order:
+
+1. **It closes the account** with a mark in the live-updates table (`u#<sub>` / `x`, for 2 hours). An ID token works for up to an
+   hour after its sign-in is gone, and without the mark the next call of any open tab would make a new, empty workspace.
+   A closed account gets 410 `account_deleted`.
+2. **The rows only its data can name** go from that table: the GitHub webhook's and the share links'.
+3. **The workspace goes from Postgres**, with every row in it. That includes the history, which nothing else can delete, so this
+   runs as the owner role (`services/db/src/account.rs`). It leaves no history entry, because there is no history left.
+4. **Open tabs are told and disconnected**, and the workspace's other rows go from the table: connections, devices,
+   GitHub's marks and the version. A tab that gets the 410 signs itself out (`web/src/auth/deleted.ts`).
+5. **The Cognito user** goes last (`AdminDeleteUser`, the one Cognito call the API may make). If a step fails, the account opens
+   again and the person can try again; every step can be done twice.
+
+What stays for a while:
+
+| What | How long |
+| --- | --- |
+| Files on tasks | unreachable at once, except at an address signed in the last 15 minutes. The [nightly sweep](attachments.md#removing) deletes them within two days, and S3 their old versions 30 days later |
+| Aurora's backups | 35 days |
+| Nightly exports | on `free` 35 days and 7 more as old versions; on `own` 365 and 30 |
+| An agent token's call counts, under a hash | 2 days |
+
+**Restoring a backup brings deleted accounts back**, without their sign-ins. Whoever restores one deletes those workspaces again.
+
+The test (`services/api/src/tests/account.rs`) fills a workspace with something of every kind, deletes the account, and looks for
+what is left in every table that has a `workspace_id`, so a new table is covered too. It also checks that another
+workspace is unchanged. The files' removal from S3 and the call to Cognito are not covered by it.
+
+[The privacy page](https://stephen.cloud/privacy/) says this for people (`website/src/pages/privacy.astro`). Change it when a line
+here changes.
+
 ## Limits
 
 A stack that strangers can sign up to (`STEPHEN_SIGNUPS=open`) needs limits that hold without the operator watching. They come in layers, cheapest

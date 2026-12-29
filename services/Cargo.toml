@@ -22,6 +22,7 @@ aws-config = { version = "1.13", features = ["behavior-version-latest"] }
 # Keep the default HTTPS client. The additional rustls feature pulls in legacy webpki 0.101.
 aws-sdk-rdsdata = { version = "1.126", default-features = false, features = ["default-https-client", "rt-tokio"] }
 aws-sdk-apigatewaymanagement = { version = "1", default-features = false, features = ["default-https-client", "rt-tokio"] }
+aws-sdk-cognitoidentityprovider = { version = "1", default-features = false, features = ["default-https-client", "rt-tokio"] }
 aws-sdk-dynamodb = { version = "1", default-features = false, features = ["default-https-client", "rt-tokio"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 async-trait = "0.1"
