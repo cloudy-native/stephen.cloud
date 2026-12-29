@@ -71,20 +71,29 @@ export interface WorkspaceProps {
 
 export function Workspace(props: WorkspaceProps) {
   const [error, setError] = createSignal<string>();
+  const [slowStart, setSlowStart] = createSignal(false);
+  const showWake = () => !error() && (waking() || (slowStart() && !db.ready));
   onSettled(() => {
     let stop: (() => void) | undefined;
     let left = false;
+    // The initial request can wait for Aurora without returning a 503 first.
+    const timer = canReset() ? undefined : setTimeout(() => setSlowStart(true), 2000);
     load().then(
       () => {
+        clearTimeout(timer);
         if (left) return;
         // Notifications first: following the address drops the "?task=" they open Stephen with.
         const stops = [followClock(), followChanges(), followNotifications(), followAddress()];
         stop = () => stops.forEach((f) => f());
       },
-      (e) => setError(e instanceof Error ? e.message : String(e)),
+      (e) => {
+        clearTimeout(timer);
+        if (!left) setError(e instanceof Error ? e.message : String(e));
+      },
     );
     return () => {
       left = true;
+      clearTimeout(timer);
       stop?.();
     };
   });
@@ -93,14 +102,14 @@ export function Workspace(props: WorkspaceProps) {
   return (
     <>
     {/* Waking can happen on any call, not just the first load: show it over whatever is on screen. */}
-    <Show when={waking() && !error()}>
+    <Show when={showWake()}>
       <Loading fallback={<div class="backdrop wk-backdrop"><div class="modal waking">Waking Stephen…</div></div>}>
-        <Waking />
+        <Waking confirmed={waking()} />
       </Loading>
     </Show>
     <Show when={db.ready} fallback={
         <div class="boot">
-          <Show when={error()} fallback="Loading…">
+          <Show when={error()} fallback={showWake() ? null : "Loading…"}>
             {(e) => (
               <div class="blocked">
                 <p>{e()}</p>
