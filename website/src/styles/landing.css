@@ -75,6 +75,11 @@
 .free .start { display: grid; gap: 8px; justify-items: center; flex: none; }
 .free .start span { color: var(--muted); font-size: 15px; }
 
+/* Several agents on one project. */
+.crew { display: grid; gap: 18px; border-radius: 18px; padding: 44px 40px; color: #073f36; background: #b9efda; }
+.site.landing .crew h2 { font-size: clamp(36px, 6.4vw, 84px); line-height: .98; letter-spacing: -0.045em; font-weight: 800; margin: 0; }
+.site.landing .crew p { font-size: 19px; max-width: 60ch; }
+
 /* Three look-alike folders, each opening into its own mood. */
 .site.landing .serious { margin: 88px 0 0; }
 .site.landing .modes { list-style: none; margin: 28px 0 0; padding: 0; display: flex; gap: 14px; }
@@ -137,5 +142,5 @@
   .free { flex-direction: column; align-items: flex-start; margin-top: 28px; }
   .poster { min-height: 210px; }
   .poster .big { font-size: 60px; }
-  .price { padding: 28px 24px; }
+  .price, .crew { padding: 28px 24px; }
 }
