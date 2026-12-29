@@ -30,6 +30,14 @@ for (const f of files.filter((f) => f.endsWith(".html"))) {
   }
 }
 
+// Each morning question must point to a real screen region and its explanation.
+const home = read("index.html");
+const targets = Array.from(home.matchAll(/<a [^>]*data-tour="([^"]+)"/g), (m) => m[1]);
+if (targets.length !== 3 || new Set(targets).size !== 3) problems.push("Expected three distinct morning questions");
+for (const target of targets) {
+  if (!home.includes(`id="moment-${target}"`)) problems.push(`Missing tour moment for ${target}`);
+}
+
 for (const f of files.filter((f) => f.endsWith(".mp4"))) {
   const size = statSync(join(DIST, f)).size;
   const max = f.startsWith("_astro/stephen-day.") ? MAX_FILM : MAX_CLIP;

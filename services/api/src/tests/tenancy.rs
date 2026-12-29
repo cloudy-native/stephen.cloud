@@ -77,6 +77,7 @@ async fn attack() -> Option<Attack> {
             keys,
             live: ::live::fixtures::live().0,
         }),
+        files: attachments::bucket(),
         ..base(&url)
     });
     // B shares A's Lambda instance, and so its workspace cache.
@@ -134,6 +135,13 @@ async fn attack() -> Option<Attack> {
         "POST",
         format!("/api/issues/{i}/comments"),
         json!({ "body": m }),
+    )
+    .await;
+    let file = make(
+        &a,
+        "POST",
+        format!("/api/issues/{i}/files"),
+        json!({ "name": m, "type": "image/png", "size": 9 }),
     )
     .await;
     let r = id(&make(
@@ -203,6 +211,13 @@ async fn attack() -> Option<Attack> {
         tx.exec(sql, &[("m", db::p(m))]).await.unwrap();
     }
     tx.commit().await.unwrap();
+    let share = make(
+        &a,
+        "POST",
+        format!("/api/projects/{p}/shares"),
+        json!({ "name": m }),
+    )
+    .await;
     let (_, d) = a
         .call("GET", &format!("/api/issues/{i}/detail"), None)
         .await;
@@ -231,6 +246,8 @@ async fn attack() -> Option<Attack> {
         ("ref", r),
         ("build", build),
         ("job", job),
+        ("file", id(&file["file"])),
+        ("share", id(&share)),
         ("token", id(&ta)),
         ("member", sna["me"].as_str().unwrap().to_owned()),
         ("session", sa.clone().unwrap()),
@@ -259,11 +276,13 @@ async fn attack() -> Option<Attack> {
 fn id_routes() -> std::collections::BTreeSet<String> {
     [
         include_str!("../main.rs"),
+        include_str!("../attachments.rs"),
         include_str!("../builds.rs"),
         include_str!("../github.rs"),
         include_str!("../routes.rs"),
         include_str!("../import.rs"),
         include_str!("../oauth.rs"),
+        include_str!("../shares.rs"),
     ]
     .iter()
     .flat_map(|s| s.split('"'))
@@ -481,6 +500,32 @@ async fn rest_gives_nothing_across_workspaces() {
         vec![],
         Some(json!({ "items": [{ "issueId": id("issue") }] })),
     ));
+    calls.push((
+        "POST",
+        "/api/projects/{id}/shares",
+        vec![id("project")],
+        Some(json!({ "name": "x" })),
+    ));
+    calls.push(("DELETE", "/api/shares/{id}", vec![id("share")], None));
+    calls.push((
+        "POST",
+        "/api/issues/{id}/files",
+        vec![id("issue")],
+        Some(json!({ "name": "x", "type": "image/png", "size": 9 })),
+    ));
+    calls.push(("GET", "/api/files/{id}", vec![id("file")], None));
+    calls.push((
+        "PATCH",
+        "/api/files/{id}",
+        vec![id("file")],
+        Some(json!({ "commentId": null })),
+    ));
+    calls.push((
+        "POST",
+        "/api/issues/{id}/comments",
+        vec![own_i.clone()],
+        Some(json!({ "body": "x", "files": [id("file")] })),
+    ));
     // Pointing B's own rows at A's.
     for (field, k) in [
         ("projectId", "project"),
@@ -511,6 +556,12 @@ async fn rest_gives_nothing_across_workspaces() {
         (
             "GET",
             "/api/projects/{id}/sessions",
+            vec![id("project")],
+            None,
+        ),
+        (
+            "GET",
+            "/api/projects/{id}/shares",
             vec![id("project")],
             None,
         ),
@@ -565,6 +616,27 @@ async fn rest_gives_nothing_across_workspaces() {
             assert!(s.is_success(), "{what}");
         }
     }
+    // Shared history uses a reader link instead of B's signed-in session.
+    let (status, link) =
+        x.b.call(
+            "POST",
+            &format!("/api/projects/{own_p}/shares"),
+            Some(json!({ "name": "Reader" })),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{link}");
+    let token = link["token"].as_str().unwrap();
+    let route = "/api/shared/history/{id}";
+    for (issue, expected) in [
+        (own_i.clone(), StatusCode::OK),
+        (id("issue"), StatusCode::NOT_FOUND),
+    ] {
+        let path = route.replace("{id}", &issue);
+        let (status, body) = shares::look(&x.b.app, "GET", &path, token).await;
+        assert_eq!(status, expected, "{path}: {body}");
+        assert!(!body.to_string().contains(&x.marker));
+    }
+    tried.insert(route.to_owned());
     assert_eq!(tried, id_routes(), "every route with an id is tried");
     // Every part of an export, whole and by A's project.
     for part in [
@@ -574,6 +646,7 @@ async fn rest_gives_nothing_across_workspaces() {
         "tasks",
         "notes",
         "links",
+        "files",
         "places",
         "artifacts",
         "sessions",
@@ -615,6 +688,7 @@ async fn mcp_gives_nothing_across_workspaces() {
             json!({ "text": "x", "project": "TIDE", "blockedBy": [task] }),
         ),
         ("plan_day", json!({ "items": [{ "task": task }] })),
+        ("fast_follow", json!({ "task": own, "after": task })),
         ("block", json!({ "task": own, "blocks": task })),
         ("drop", json!({ "task": own, "supersededBy": task })),
         ("update", json!({ "task": own, "before": task })),
@@ -661,6 +735,12 @@ async fn mcp_gives_nothing_across_workspaces() {
             "wrap_up",
             json!({ "summary": "x", "planTomorrow": [{ "task": task }] }),
         ),
+        ("open_file", json!({ "file": id("file") })),
+        ("log", json!({ "task": own, "files": [id("file")] })),
+        (
+            "verify",
+            json!({ "task": own, "evidence": [{ "check": "1", "files": [id("file")] }] }),
+        ),
     ];
     for t in [task.clone(), id("issue")] {
         refused.extend([
@@ -668,6 +748,10 @@ async fn mcp_gives_nothing_across_workspaces() {
             ("start", json!({ "task": t })),
             ("log", json!({ "task": t, "did": "x" })),
             ("link", json!({ "task": t, "url": "https://example.com" })),
+            (
+                "attach",
+                json!({ "task": t, "name": "x", "type": "text/plain", "size": 1 }),
+            ),
             ("needs_you", json!({ "task": t, "step": "x", "where": "x" })),
             ("answer", json!({ "task": t, "answer": "x" })),
             ("verify", json!({ "task": t })),

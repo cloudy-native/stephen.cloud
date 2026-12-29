@@ -115,7 +115,8 @@ pub async fn start(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
     let id = task_of(app, call, a).await?;
     let take_over = a["takeOver"].as_bool().unwrap_or(false);
     // Gone once this session has it.
-    let answered = pivot::issue_detail(db, ctx, id).await?["answered"].clone();
+    let mut detail = pivot::issue_detail(db, ctx, id).await?;
+    let answered = detail["answered"].take();
     let s = match repo::start_issue(db, ctx, id, take_over).await? {
         Ok(started) => started,
         Err(repo::Held(holder)) => return Err(Error::Conflict(taken(&holder))),
@@ -124,6 +125,7 @@ pub async fn start(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
     if answered.is_object() {
         r["answered"] = answered;
     }
+    r["fastFollows"] = detail["fastFollows"].take();
     r["claimed"] = json!(s.claimed);
     if !s.claimed {
         r["warning"] = json!(
@@ -135,7 +137,7 @@ pub async fn start(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
             Some(h) => format!("Started, taking it over from {}.", who(h)),
             None => "Started.".to_owned(),
         };
-        let _ = pivot::add_log(db, ctx, id, &line, Some(sid)).await;
+        let _ = pivot::add_log(db, ctx, id, &line, Some(sid), &[]).await;
     }
     if let Some(h) = s.took {
         r["tookOverFrom"] = h;
@@ -148,7 +150,7 @@ pub fn log_tool() -> Value {
         "log",
         "Log work",
         "Add a work-log entry: what you did, what you found, what is next.",
-        json!({ "task": task_arg(), "did": s("What you did"), "found": s("What you found"), "next": s("What comes next") }),
+        json!({ "task": task_arg(), "did": s("What you did"), "found": s("What you found"), "next": s("What comes next"), "files": attachments::ids_arg() }),
         &["task"],
         false,
     )
@@ -164,12 +166,13 @@ pub async fn log(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
             lines.push(format!("**{label}** {v}"));
         }
     }
-    if lines.is_empty() {
+    let files = attachments::ids(a)?;
+    if lines.is_empty() && files.is_empty() {
         return Err(Error::BadRequest(
             "say what you did, found or what is next".into(),
         ));
     }
-    let c = pivot::add_log(db, ctx, id, &lines.join("\n"), call.session).await?;
+    let c = pivot::add_log(db, ctx, id, &lines.join("\n"), call.session, &files).await?;
     Ok(json!({ "logged": c["id"] }))
 }
 
@@ -183,6 +186,7 @@ pub fn link_tool() -> Value {
             "kind": { "type": "string", "enum": ["pr", "commit", "branch", "doc", "deploy", "url"] },
             "url": s("URL (or commit hash)"),
             "title": s("Short title"),
+            "fixes": { "type": "boolean", "description": "For PRs, false makes this link reference-only. New links default to true." },
         }),
         &["task", "url"],
         false,
@@ -195,13 +199,18 @@ pub async fn link(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
     let id = task_of(app, call, a).await?;
     let url = need(a, "url")?;
     let kind = arg(a, "kind").unwrap_or_else(|| guess_kind(url));
-    pivot::add_ref(
-                db,
-                ctx,
-                id,
-                &json!({ "kind": kind, "url": url, "title": arg(a, "title").unwrap_or(""), "sessionId": call.session }),
-            )
-            .await
+    if let Some(flag) = a.get("fixes")
+        && (kind != "pr" || !flag.is_boolean())
+    {
+        return Err(Error::BadRequest(
+            "fixes must be a boolean on a PR link".into(),
+        ));
+    }
+    let body = json!({
+        "kind":kind, "url":url, "fixes":a["fixes"],
+        "title":arg(a,"title").unwrap_or(""), "sessionId":call.session
+    });
+    pivot::add_ref(db, ctx, id, &body).await
 }
 
 pub fn needs_you_tool() -> Value {
@@ -236,7 +245,15 @@ pub async fn needs_you(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
                 json!({ "status": "needs_you", "needsWhere": need(a, "where")?, "needsStep": step, "needsChoices": choices }),
             )
             .await?;
-    pivot::add_log(db, ctx, id, &format!("**Needs you** {step}"), call.session).await?;
+    pivot::add_log(
+        db,
+        ctx,
+        id,
+        &format!("**Needs you** {step}"),
+        call.session,
+        &[],
+    )
+    .await?;
     Ok(r)
 }
 
@@ -280,7 +297,8 @@ pub fn verify_tool() -> Value {
         json!({
             "task": task_arg(),
             "evidence": { "type": "array", "items": { "type": "object", "properties": {
-                "check": s("Check number (1-based) or its text"), "evidence": s("Link, test run or note") }, "required": ["check", "evidence"] } },
+                "check": s("Check number (1-based) or its text"), "evidence": s("Link, test run or note; can be left out with files"),
+                "files": attachments::ids_arg() }, "required": ["check"] } },
             "close": { "type": "boolean" },
         }),
         &["task"],
@@ -295,7 +313,12 @@ pub async fn verify(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
     let cur = pivot::issue_detail(db, ctx, id).await?;
     let mut list = cur["doneWhen"].as_array().cloned().unwrap_or_default();
     for e in a["evidence"].as_array().into_iter().flatten() {
-        let ev = e["evidence"].as_str().unwrap_or("").trim();
+        let mut ev = e["evidence"].as_str().unwrap_or("").trim().to_owned();
+        let files = attachments::ids(e)?;
+        let names = pivot::check_files(db, ctx, id, &files).await?;
+        if ev.is_empty() {
+            ev = names.join(", ");
+        }
         let which = match &e["check"] {
             Value::Number(n) => n
                 .as_u64()
@@ -318,7 +341,12 @@ pub async fn verify(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
             _ => None,
         };
         match which.and_then(|i| list.get_mut(i)) {
-            Some(c) => c["evidence"] = json!(ev),
+            Some(c) => {
+                c["evidence"] = json!(ev);
+                if !files.is_empty() {
+                    c["files"] = json!(files);
+                }
+            }
             None => {
                 return Err(Error::BadRequest(format!(
                     "no Done-when check {}",
@@ -673,12 +701,11 @@ pub fn checks(new: Option<&Value>, old: &Value) -> Value {
         .flatten()
         .filter_map(|t| t.as_str().map(str::trim).filter(|t| !t.is_empty()))
         .map(|t| {
-            let ev = old
-                .iter()
+            // The whole check: files too.
+            old.iter()
                 .find(|c| c["text"].as_str() == Some(t))
-                .map(|c| c["evidence"].clone())
-                .unwrap_or(Value::Null);
-            json!({ "text": t, "evidence": ev })
+                .cloned()
+                .unwrap_or_else(|| json!({ "text": t, "evidence": null }))
         })
         .collect();
     Value::Array(list)
@@ -722,11 +749,11 @@ mod tests {
 
     #[test]
     fn checks_keep_evidence() {
-        let old = json!([{ "text": "a", "evidence": "x" }, { "text": "b", "evidence": null }]);
+        let old = json!([{ "text": "a", "evidence": "x", "files": ["f"] }, { "text": "b", "evidence": null }]);
         let new = checks(Some(&json!(["a", "c"])), &old);
         assert_eq!(
             new,
-            json!([{ "text": "a", "evidence": "x" }, { "text": "c", "evidence": null }])
+            json!([{ "text": "a", "evidence": "x", "files": ["f"] }, { "text": "c", "evidence": null }])
         );
     }
 }

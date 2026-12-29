@@ -6,15 +6,22 @@
 //!   {"action": "release", "email": "me@example.com"}  // or "all": true; see repo::release_workspaces
 //!   {"action": "export"}                              // JSON of every table to the backup bucket
 //!   {"action": "restore", "key": "exports/...json", "confirm": "<name>"}
+//!   {"action": "sweep"}                               // delete files on tasks that nothing uses any more
 //! Restore exports the current data to `pre-restore/` first, then replaces
 //! every table with the export's rows in one transaction.
 //! Waits out an Aurora auto-pause resume.
-use aws_sdk_s3::{Client as S3, primitives::ByteStream};
-use db::{DataApi, Db, backup, migrate, repo};
+use aws_sdk_s3::{
+    Client as S3,
+    primitives::{ByteStream, DateTime},
+};
+use db::{DataApi, Db, backup, migrate, pivot, repo};
 use lambda_runtime::{Error, LambdaEvent, service_fn};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::sync::Arc;
+use std::{
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
 
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "lowercase")]
@@ -29,6 +36,7 @@ enum Action {
         all: bool,
     },
     Export,
+    Sweep,
     Restore {
         key: String,
         confirm: String,
@@ -39,6 +47,8 @@ struct Ops {
     db: Db,
     s3: S3,
     bucket: String,
+    /// Files on tasks.
+    files: String,
     /// The stack's name in lower case, such as `pivot`: names exports, and is typed back to restore.
     name: String,
 }
@@ -61,6 +71,41 @@ impl Ops {
             .await?;
         tracing::info!(key, bytes, "exported");
         Ok(json!({ "bucket": self.bucket, "key": key, "bytes": bytes, "rows": rows }))
+    }
+
+    /// Forget files that no note or check uses, then delete what is in the bucket without a row. In that order, and
+    /// by listing the bucket, so that whatever made a row go (a deleted project too) its bytes follow.
+    async fn sweep(&self) -> Result<Value, Error> {
+        let forgotten = pivot::forget_attachments(&self.db).await?;
+        // Leave the last day alone: its rows may be newer than what the listing is compared with.
+        let old = DateTime::from(SystemTime::now() - Duration::from_secs(24 * 3600));
+        let mut deleted = 0;
+        let mut pages = self
+            .s3
+            .list_objects_v2()
+            .bucket(&self.files)
+            .into_paginator()
+            .send();
+        while let Some(page) = pages.next().await {
+            let page = page?;
+            let keys: Vec<String> = page
+                .contents()
+                .iter()
+                .filter(|o| o.last_modified().is_some_and(|t| *t < old))
+                .filter_map(|o| o.key().map(str::to_owned))
+                .collect();
+            for key in pivot::stray_keys(&self.db, &keys).await? {
+                self.s3
+                    .delete_object()
+                    .bucket(&self.files)
+                    .key(key)
+                    .send()
+                    .await?;
+                deleted += 1;
+            }
+        }
+        tracing::info!(forgotten, deleted, "swept");
+        Ok(json!({ "forgotten": forgotten, "deleted": deleted }))
     }
 
     async fn restore(&self, key: &str, confirm: &str) -> Result<Value, Error> {
@@ -119,6 +164,7 @@ async fn handle(ops: &Ops, event: Value) -> Result<Value, Error> {
             let n = repo::release_workspaces(db, email.as_deref().map(str::trim)).await?;
             Ok(json!({ "released": n }))
         }
+        Action::Sweep => ops.sweep().await,
         Action::Export => ops.export("exports").await,
         Action::Restore { key, confirm } => ops.restore(&key, &confirm).await,
     }
@@ -137,6 +183,7 @@ async fn main() -> Result<(), Error> {
         db: Db(Arc::new(DataApi::from_env(true).await?)),
         s3: S3::new(&conf),
         bucket: std::env::var("BACKUP_BUCKET").map_err(|_| "BACKUP_BUCKET is not set")?,
+        files: std::env::var("FILES_BUCKET").map_err(|_| "FILES_BUCKET is not set")?,
         name: std::env::var("PIVOT_NAME").map_err(|_| "PIVOT_NAME is not set")?,
     });
     lambda_runtime::run(service_fn(|e: LambdaEvent<Value>| {

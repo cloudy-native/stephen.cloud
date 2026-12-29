@@ -10,6 +10,8 @@
 #   STEPHEN_SIGNUPS  open lets anyone create an account; closed (default) leaves it to `bun run ops invite`
 #   STEPHEN_STACK    name of the stack (default Stephen); another name is a separate copy with its own data
 #   STEPHEN_ACCOUNT  the AWS account number to insist on (optional)
+#   STEPHEN_PASSKEY_DOMAIN  the domain passkeys belong to, if it is a parent of STEPHEN_DOMAIN: see docs/design/hosted.md
+#   STEPHEN_MAIL_FROM  the address account mail comes from, through SES: see docs/design/hosted.md
 #   STEPHEN_PLAN     own (default), or free for the hosted app: see docs/design/hosted.md
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
@@ -128,7 +130,7 @@ if [ "$from" != none ]; then
   fi
 fi
 
-# Changing either of these by accident does harm that deploying again doesn't undo, so ask.
+# Changing any of these by accident does harm that deploying again doesn't undo, so ask.
 if [ -n "$live" ]; then
   live_host=$(aws cloudformation describe-stacks --region "$region" --stack-name "$stack" \
     --query "Stacks[0].Outputs[?contains(OutputKey,'WebUrl')].OutputValue | [0]" --output text)
@@ -140,13 +142,25 @@ if [ -n "$live" ]; then
   # A stack from before there were plans.
   if [ -z "$live_plan" ] || [ "$live_plan" = None ]; then live_plan=own; fi
 
+  # The domain its passkeys belong to, which Cognito knows.
+  pool=$(aws cloudformation describe-stacks --region "$region" --stack-name "$stack" \
+    --query "Stacks[0].Outputs[?contains(OutputKey,'UserPoolId')].OutputValue | [0]" --output text)
+  live_passkeys=$(aws cognito-idp get-user-pool-mfa-config --region "$region" --user-pool-id "$pool" \
+    --query WebAuthnConfiguration.RelyingPartyId --output text)
+  case "$live_passkeys" in '' | None) live_passkeys=$live_host ;; *.cloudfront.net) live_passkeys= ;; esac
+
   if [ -n "$live_host" ] && [ -z "$domain" ]; then
     echo "$stack has its own domain, but STEPHEN_DOMAIN is not set. Set it in infra/.env, or set it to none to remove the domain." >&2
     exit 1
   fi
   changes=
   if [ -n "$live_host" ] && [ "$domain" != none ] && [ "$(lower "$domain")" != "$live_host" ]; then
-    changes+="  Its address goes from $live_host to $domain. Passkeys made at the old one stop working."$'\n'
+    changes+="  Its address goes from $live_host to $domain."$'\n'
+  fi
+  passkeys=$(lower "${STEPHEN_PASSKEY_DOMAIN:-none}")
+  if [ "$passkeys" = none ]; then passkeys=$(lower "$domain"); fi
+  if [ -n "$live_passkeys" ] && [ -n "$passkeys" ] && [ "$passkeys" != none ] && [ "$passkeys" != "$live_passkeys" ]; then
+    changes+="  Its passkeys go from $live_passkeys to $passkeys. Those made until now stop working."$'\n'
   fi
   if [ "$plan" != "$live_plan" ]; then
     changes+="  Its plan goes from $live_plan to $plan."

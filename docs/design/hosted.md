@@ -9,14 +9,19 @@ It isn't deployed yet.
 
 ## Settings
 
-Two settings in `infra/.env` make a stack the hosted app, and a third gives it a sender of its own. All are left out of
-`.env.example`.
+Two settings in `infra/.env` make a stack the hosted app, and a third gives it a sender of its own. They, and the passkey
+setting below, are left out of `.env.example`.
 
 | Setting | What |
 | --- | --- |
 | `STEPHEN_PLAN` | `own` (the default): no limits. `free`: [limits](accounts.md#limits) for each workspace and agent token, no Jira import or GitHub, a [firewall](#firewall), nightly exports kept 35 days. Needs `STEPHEN_REGION=us-east-1` |
 | `STEPHEN_SIGNUPS` | `closed` (the default): [only invited people](accounts.md#who-can-make-an-account). `open`: anyone who can open the address makes an account with an email address, a password and an emailed code |
 | `STEPHEN_MAIL_FROM` | Unset or `none` (the default): Cognito mails codes and invitations itself, from an Amazon address, about 50 a day. An address, such as `hello@stephen.cloud`: they come from it [through Amazon SES](#mail). Set it before opening sign-ups |
+
+A fourth says which domain passkeys belong to. `STEPHEN_PASSKEY_DOMAIN` is `STEPHEN_DOMAIN` or a parent of it. Left out, it is the
+app's own address, as on your own stack. The hosted app sets `stephen.cloud`, because a passkey made for `app.stephen.cloud` alone
+could never be used at another address under `stephen.cloud`. Set it before sign-ups open: changing it later stops every passkey made
+so far. It isn't yet tried on real Cognito. Browsers let any site under `stephen.cloud` ask for these passkeys, so host nothing there that others control.
 
 To close sign-ups again, set `closed` and deploy. Accounts that exist keep working, and so does a sign-up that was waiting for
 its code: delete accounts that are still *Unconfirmed* in the Cognito console if you don't want them.
@@ -32,6 +37,7 @@ STEPHEN_ACCOUNT=111122223333
 STEPHEN_REGION=us-east-1
 STEPHEN_STACK=Stephen-hosted
 STEPHEN_DOMAIN=app.stephen.cloud
+STEPHEN_PASSKEY_DOMAIN=stephen.cloud
 STEPHEN_DB_SIZE=nano
 STEPHEN_PLAN=free
 STEPHEN_SIGNUPS=closed
@@ -64,7 +70,8 @@ A workspace keeps the plan it was made with. One made while the stack was `own` 
 - the plan is `free` and the checkout isn't a release tag, or has local changes. A stack whose name ends in `-test` is exempt, so
   `STEPHEN_PLAN=free STEPHEN_REGION=us-east-1 bun run deploy:test` tries the Free plan on a branch;
 - `STEPHEN_MAIL_FROM` is set, and SES hasn't verified its domain or still has the account in its sandbox;
-- the address or plan differs from the live stack's, until you type the stack's name. A new address breaks passkeys, and `free`
+- the address, passkey domain or plan differs from the live stack's, until you type the stack's name. A new passkey domain breaks
+  passkeys, and so does a new address unless both are under the same `STEPHEN_PASSKEY_DOMAIN`. `free`
   deletes nightly exports older than 35 days.
 
 ## Mail

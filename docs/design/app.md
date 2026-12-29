@@ -22,7 +22,8 @@ once signed in.
 
 What each step takes on the smallest database is in [How fast Stephen is](../speed.md).
 
-If Aurora is asleep, the API answers 503 and the app shows "Waking Stephen" and tries again. `/mcp` and `/oauth/token`
+If the initial online workspace load takes two seconds, the app shows "Waking Stephen" while the request continues.
+A 503 shows the dialog immediately, confirms a database resume and triggers a retry. `/mcp` and `/oauth/token`
 wait up to about 20 seconds instead, because agents don't retry well.
 
 ## Shapes and colours
@@ -58,6 +59,9 @@ A list of tasks on Home (`.tlist`) and the links and artifacts of a task (`.line
 the room for it. **→ Done** (`DoneButton.tsx`) shows on an open task when no check lacks evidence, so also when it has no checks.
 On a board card it shows while the mouse or the focus is on the card, and always on a touch screen. Steps under Needs you keep their own answers instead. The title takes what is left. Text that doesn't fit ends in "…" and is whole in its tooltip. In a narrow list, on a phone or
 beside another, the title gets a line of its own, up to two lines long.
+
+The command bar's results (`.cmdlist` in `web/src/app/app.css`) are one grid too: icon, title, key, then status or stage, each result on one line.
+On a phone the key and the status go on a second line, under the title. Commands show their shortcut where those columns are.
 
 ## Button sizes
 
@@ -103,3 +107,10 @@ Descriptions, notes, log entries and steps are stored as they were written and r
 `logo.ts` holds the logo's shape, a P that turns around a point. The app, the website and the picture shown for shared links
 draw it from there. `bun scripts/icons.ts` redraws the favicons and home-screen icons, which are checked in; a deploy of the
 app also clears them from CloudFront. The mark is blue with an amber dot, in lighter shades on dark.
+
+## Handoffs on Today
+
+The day plan includes the last logged next step and up to three saved links per item. The database uses
+`task_handoffs` for Today and agent check-in. It only considers same-project fast follows and PRs that fix
+both tasks. The UI keeps suggestions in the agent conversation and shows recorded links on Home. Each task
+still has its own claim and checks. Offline plans can omit these fields.

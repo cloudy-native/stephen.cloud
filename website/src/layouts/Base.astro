@@ -15,7 +15,7 @@ interface Props {
 }
 
 const { title, description = TAGLINE, noindex = false, class: layout } = Astro.props;
-const fullTitle = title ? `${title} · ${PRODUCT}` : `${PRODUCT}: work with your agents, not around them`;
+const fullTitle = title ? `${title} · ${PRODUCT}` : `${PRODUCT} · Keep track of dozens of AI projects`;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const path = Astro.url.pathname;
 // Install is one of the docs, so only the longest match is current.
@@ -31,7 +31,8 @@ const current = [...NAV].filter((n) => path.startsWith(n.href)).sort((a, b) => b
 <link rel="canonical" href={canonical}>
 {noindex && <meta name="robots" content="noindex">}
 <meta name="color-scheme" content="light">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/stephen-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content={PRODUCT}>
@@ -57,7 +58,7 @@ const current = [...NAV].filter((n) => path.startsWith(n.href)).sort((a, b) => b
   <nav aria-label="Site">
     {NAV.map((n) => <a href={n.href} aria-current={n === current ? (path === n.href ? "page" : "true") : undefined}>{n.label}</a>)}
   </nav>
-  <a class="btn" href={CTA.href}>{CTA.label}</a>
+  <a class="btn" href={CTA.href}>{layout === "landing" ? "Install Stephen" : CTA.label}</a>
 </header>
 <main id="content" class:list={["site", layout]}>
   <slot />

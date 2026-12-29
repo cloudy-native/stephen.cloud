@@ -5,8 +5,27 @@ on:
     branches: [main]
 permissions:
   contents: read
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  build:
+  web:
+    runs-on: ubuntu-24.04-arm
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 2 }
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - id: scope
+        run: bun scripts/ci.ts >> "$GITHUB_OUTPUT"
+      - run: bun install --frozen-lockfile && bun run test && bun run build && bun run seed:check
+        working-directory: web
+  rust:
+    needs: web
+    if: needs.web.outputs.full != 'false'
     runs-on: ubuntu-24.04-arm
     services:
       # Integration tests for the API run against Postgres + pgvector.
@@ -23,22 +42,50 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: services }
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-      - run: pip install cargo-lambda
       - run: cargo test --locked
         working-directory: services
         env:
           PIVOT_TEST_PG: postgres://postgres@localhost:5432/pivot
+  lambdas:
+    needs: web
+    if: needs.web.outputs.full != 'false'
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: services }
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: pip install cargo-lambda
       - run: cargo lambda build --release --arm64 --locked
         working-directory: services
-      - run: bun install --frozen-lockfile && bun run test && bun run build && bun run seed:check
+      # CDK packages web/dist alongside the Lambda binaries.
+      - run: bun install --frozen-lockfile && bun run build
         working-directory: web
       - run: bun install --frozen-lockfile && bun run typecheck && bun run test && bunx cdk synth --strict -q && bun run build:website && bun run synth:website -q
         working-directory: infra
         env:
           CDK_DEFAULT_ACCOUNT: "111111111111"
+  # Preserve the required build check even when the two server jobs skip.
+  build:
+    needs: [web, rust, lambdas]
+    if: always()
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Check required jobs
+        env:
+          WEB: ${{ needs.web.result }}
+          FULL: ${{ needs.web.outputs.full }}
+          RUST: ${{ needs.rust.result }}
+          LAMBDAS: ${{ needs.lambdas.result }}
+        run: |
+          test "$WEB" = success
+          if [[ "$FULL" != false ]]; then
+            test "$RUST" = success
+            test "$LAMBDAS" = success
+          fi
   website:
     runs-on: ubuntu-24.04-arm
     steps:

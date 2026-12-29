@@ -590,6 +590,12 @@ const PARTS: &[(&str, &str, &str, &str)] = &[
         "ref_json(x)",
         "x.issue_id IN (SELECT id FROM issues WHERE project_id = pr)",
     ),
+    (
+        "files",
+        "attachments",
+        "attachment_json(x)",
+        "x.issue_id IN (SELECT id FROM issues WHERE project_id = pr)",
+    ),
     ("places", "places", "place_json(x)", "x.project_id = pr"),
     (
         "artifacts",

@@ -1,7 +1,7 @@
 //! A task with its links, blocks and work log; ranking and search.
 use super::*;
 
-/// An issue with its notes and work log, references, blocks, builds and artifacts.
+/// An issue with its notes and work log, references, files, blocks, builds and artifacts.
 pub async fn issue_detail(db: &Db, ctx: Ctx, id: Uuid) -> Result<Value> {
     in_ws!(db, ctx, |tx| async { detail(tx, id).await })
 }
@@ -13,6 +13,13 @@ pub(super) async fn detail(tx: &mut dyn Tx, id: Uuid) -> Result<Value> {
                'comments', COALESCE((SELECT jsonb_agg(comment_json(c) ORDER BY c.created_at) FROM comments c WHERE c.issue_id = i.id), '[]'),
                'refs', COALESCE((SELECT jsonb_agg(ref_json(r) ORDER BY r.created_at) FROM issue_refs r WHERE r.issue_id = i.id), '[]'),
                'artifacts', COALESCE((SELECT jsonb_agg(artifact_json(a) ORDER BY a.created_at) FROM artifacts a WHERE a.issue_id = i.id), '[]'),
+               'files', COALESCE((SELECT jsonb_agg(attachment_json(a) ORDER BY a.created_at) FROM attachments a
+                 WHERE a.issue_id = i.id AND attachment_used(a)), '[]'),
+               'fastFollows', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+                 'id', o.id, 'key', o.key, 'summary', o.summary, 'status', o.status,
+                 'direction', CASE WHEN i.id = l.from_id THEN 'next' ELSE 'after' END) ORDER BY o.key)
+                 FROM issue_links l JOIN issues o ON o.id = CASE WHEN i.id = l.from_id THEN l.to_id ELSE l.from_id END
+                 WHERE l.kind = 'fast_follow' AND i.id IN (l.from_id,l.to_id) AND i.project_id = o.project_id), '[]'),
                'blocks', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', o.id, 'key', o.key, 'summary', o.summary, 'status', o.status))
                  FROM issue_links l JOIN issues o ON o.id = l.to_id WHERE l.from_id = i.id AND l.kind = 'blocks'), '[]'),
                'blockedBy', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', o.id, 'key', o.key, 'summary', o.summary, 'status', o.status))
@@ -36,15 +43,16 @@ pub async fn add_ref(db: &Db, ctx: Ctx, issue: Uuid, body: &Value) -> Result<Val
 }
 
 pub(crate) async fn insert_ref(tx: &mut dyn Tx, issue: Uuid, body: &Value) -> Result<Value> {
-    only(body, &["kind", "url", "title", "sessionId"])?;
+    only(body, &["kind", "url", "title", "sessionId", "fixes"])?;
     json(
         tx.query(
             "WITH j AS (SELECT CAST(:body AS jsonb) AS b)
-             INSERT INTO issue_refs (issue_id, kind, url, title, session_id)
+             INSERT INTO issue_refs (issue_id, kind, url, title, session_id, fixes)
              SELECT CAST(:issue AS uuid), COALESCE(b->>'kind', 'url'), b->>'url', COALESCE(b->>'title', ''),
-               CAST(b->>'sessionId' AS uuid)
+               CAST(b->>'sessionId' AS uuid), CAST(b->>'fixes' AS boolean)
              FROM j
              ON CONFLICT (issue_id, kind, url) DO UPDATE SET
+               fixes = COALESCE(EXCLUDED.fixes, issue_refs.fixes),
                title = CASE WHEN EXCLUDED.title = '' THEN issue_refs.title ELSE EXCLUDED.title END
              RETURNING CAST(ref_json(issue_refs) AS text)",
             &[("body", p(body)), ("issue", p(issue))],
@@ -98,9 +106,11 @@ pub async fn add_log(
     issue: Uuid,
     body: &str,
     session: Option<Uuid>,
+    files: &[Uuid],
 ) -> Result<Value> {
     in_ws!(db, ctx, |tx| async {
-        let c = json(
+        let body = note_body(tx, issue, body, files).await?;
+        let c: Value = json(
             tx.query(
                 "INSERT INTO comments (issue_id, author_id, body, kind, session_id)
                  VALUES (CAST(:issue AS uuid), CAST(:me AS uuid), :body, 'log', CAST(:session AS uuid))
@@ -114,6 +124,7 @@ pub async fn add_log(
             )
             .await?,
         )?;
+        put_on_note(tx, &c, files).await?;
         touch_issue(tx, issue).await?;
         Ok(c)
     })

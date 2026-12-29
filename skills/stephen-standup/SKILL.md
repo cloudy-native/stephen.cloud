@@ -76,7 +76,7 @@ Only after the human answers, and only what they said:
 | No longer needed | `drop` with their reason |
 | Stalled, back to Ready / Later | `update` with `status` `ready` or `later`, and `log` the reason in `found` |
 | Keep / pause / abandon / retire a project | `project_stage` with `note` (and `wakeOn` for paused) |
-| Today's plan changes | `plan_day` with the full new `items` list, Must first |
+| Today's plan changes | `plan_day` with `add` and `remove`; to reorder, the full `items` list, Must first, with the `version` you read |
 | New work | `capture` (see the stephen-capture skill) |
 
 Never change a project's stage, drop a task or rewrite the plan without an explicit answer. Silence is "leave it".

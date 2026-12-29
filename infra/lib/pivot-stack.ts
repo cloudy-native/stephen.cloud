@@ -5,6 +5,7 @@ import { CloudFrontTarget } from "aws-cdk-lib/aws-route53-targets";
 import { Construct } from "constructs";
 import { AppConfig } from "./config";
 import { Api } from "./constructs/api";
+import { Attachments } from "./constructs/attachments";
 import { Auth } from "./constructs/auth";
 import { Backups } from "./constructs/backups";
 import { Database } from "./constructs/database";
@@ -28,6 +29,8 @@ export interface PivotStackProps extends StackProps {
    * answers on its CloudFront address. Its zone must be on Route 53.
    */
   domainName?: string;
+  /** The domain passkeys belong to: `domainName` or a parent of it. Without it, the address the app answers on. */
+  passkeyDomain?: string;
 }
 
 /**
@@ -44,6 +47,7 @@ export class PivotStack extends Stack {
   readonly auth: Auth;
   readonly db: Database;
   readonly backups: Backups;
+  readonly attachments: Attachments;
   readonly importer: Importer;
   readonly live: Live;
 
@@ -66,6 +70,7 @@ export class PivotStack extends Stack {
     this.db = new Database(this, "Db", { cfg, opsCodeDir: props.opsCodeDir });
     this.backups = new Backups(this, "Backups", { cfg, db: this.db });
     this.api = new Api(this, "Api", { cfg, codeDir: props.apiCodeDir, bus: this.events.bus, db: this.db });
+    this.attachments = new Attachments(this, "Attachments", { cfg, db: this.db, api: this.api.handler });
     this.importer = new Importer(this, "Importer", { cfg, codeDir: props.importerCodeDir, db: this.db });
     for (const [k, v] of Object.entries(this.importer.env())) this.api.handler.addEnvironment(k, v);
     this.importer.grant(this.api.handler);
@@ -98,6 +103,7 @@ export class PivotStack extends Stack {
       httpApi: this.api.httpApi,
       domain,
       liveOrigin: this.live.origin,
+      filesOrigin: this.attachments.origin,
       edgeSecret: edge?.value,
     });
     edge?.requireIn(this.api.handler, this.web.distribution);
@@ -117,6 +123,7 @@ export class PivotStack extends Stack {
     this.auth = new Auth(this, "Auth", {
       cfg,
       webDomain: this.web.host,
+      passkeyDomain: props.passkeyDomain,
     });
     if (cfg.plan === "free") {
       new Firewall(this, "Firewall", { cfg, distribution: this.web.distribution, userPool: this.auth.userPool });

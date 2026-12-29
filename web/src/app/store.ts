@@ -9,6 +9,7 @@ import { retrying } from "../data/retry";
 import { blockersByTask, buildsByTask, applyIssue, applyStage, pulse, todayIn, unmetChecks, withBadges } from "../data/rules";
 import type {
   Artifact,
+  Attachment,
   Build,
   Comment,
   DayPlan,
@@ -50,7 +51,7 @@ export const [waking, setWaking] = createSignal(false);
 onWaking(setWaking);
 export const repo: Repository = withLatency(createRepository(), latency);
 
-type Extras = Pick<IssueDetail, "comments" | "refs" | "artifacts" | "blocks" | "blockedBy" | "builds">;
+type Extras = Pick<IssueDetail, "comments" | "refs" | "artifacts" | "blocks" | "blockedBy" | "fastFollows" | "builds" | "files">;
 
 interface DB {
   ready: boolean;
@@ -142,11 +143,7 @@ export function followChanges(): () => void {
   if (!call) return () => {};
   const untrack = trackTyping();
   const unread = trackReading();
-  let told = "";
-  const unwatch = watchBuild((build) => {
-    // Once for each build: waved away is waved away.
-    if (build !== told) setNewBuild((told = build));
-  });
+  const unwatch = watchBuild(setNewBuild);
   // A tab left open overnight still has yesterday's plan. Only once someone is there: no timer may wake the database.
   const returned = () => {
     if (document.visibilityState !== "hidden" && db.plan && db.plan.day !== todayIn(zone())) void refresh();
@@ -300,7 +297,7 @@ async function readAll(from: Repository): Promise<boolean> {
   return true;
 }
 
-const extras = ({ comments, refs, artifacts, blocks, blockedBy, builds }: IssueDetail): Extras => ({ comments, refs, artifacts, blocks, blockedBy, builds });
+const extras = ({ comments, refs, artifacts, blocks, blockedBy, fastFollows, builds, files }: IssueDetail): Extras => ({ comments, refs, artifacts, blocks, blockedBy, fastFollows, builds, files });
 
 // ---------- Navigation ----------
 
@@ -756,8 +753,9 @@ export function updateIssue(
       !opts.silent,
       () => updateIssue(id, patch, { undo: false, confirmed: true }),
     );
-  // An answer also leaves a note: show it if the task is open.
-  const saved = repo.updateIssue(id, patch).then((v) => (patch.answered && openId() === id && void loadDetail(id), v));
+  // An answer also leaves a note, and evidence may name a file this tab hasn't heard of (undo): show it if the task is open.
+  const more = patch.answered || patch.doneWhen?.some((c) => c.files?.length);
+  const saved = repo.updateIssue(id, patch).then((v) => (more && openId() === id && void loadDetail(id), v));
   return sync(saved, revert, `update ${cur.key}`);
 }
 
@@ -878,17 +876,72 @@ export async function loadDetail(id: string) {
   setDb((s) => void (s.details[id] = extras(d)));
 }
 
-export function addComment(issueId: string, body: string) {
-  const tmp: Comment = { id: crypto.randomUUID(), issueId, authorId: db.me, body, kind: "note", sessionId: null, createdAt: now() };
+/** A note, with files that were uploaded for this task (Attachments.tsx). */
+export function addComment(issueId: string, body: string, files: Attachment[] = []) {
+  const id = crypto.randomUUID();
+  // As the server words a note that is only files.
+  const tmp: Comment = { id, issueId, authorId: db.me, body: body || `Attached ${files.map((f) => f.name).join(", ")}`, kind: "note", sessionId: null, createdAt: now() };
   const list = (f: (c: Comment[]) => Comment[]) =>
     setDb((d) => void (d.details[issueId] && (d.details[issueId].comments = f(d.details[issueId].comments))));
+  /** The note's files follow it from its provisional id to the saved one. */
+  const hold = (commentId: string | null) => files.length && setFiles(issueId, (old) => [...old.filter((f) => !files.some((x) => x.id === f.id)), ...(commentId ? files.map((f) => ({ ...f, commentId })) : [])]);
   list((c) => [...c, tmp]);
+  hold(id);
   setDb((d) => void (d.issues[issueId] && (d.issues[issueId].updatedAt = tmp.createdAt)));
   return sync(
-    repo.addComment(issueId, body).then((saved) => list((c) => c.map((x) => (x.id === tmp.id ? saved : x)))),
-    () => list((c) => c.filter((x) => x.id !== tmp.id)),
+    repo.addComment(issueId, body, files.length ? files.map((f) => f.id) : undefined).then((saved) => {
+      list((c) => c.map((x) => (x.id === tmp.id ? saved : x)));
+      hold(saved.id);
+      return saved;
+    }),
+    () => (list((c) => c.filter((x) => x.id !== tmp.id)), hold(null)),
     "add the note",
   );
+}
+
+const setFiles = (issueId: string, f: (files: Attachment[]) => Attachment[]) =>
+  setDb((d) => void (d.details[issueId] && (d.details[issueId].files = f(d.details[issueId].files ?? []))));
+
+/** Files as evidence for a check. A check without evidence in words gets their names, so that it counts as met. */
+export function addEvidence(issueId: string, check: { n: number; text: string }, files: Attachment[], typed: string) {
+  const i = db.issues[issueId];
+  if (!i || !files.length) return;
+  const list = snapshot(i.doneWhen).map((c) => ({ ...c }));
+  // Where it was, or wherever it has moved to while the files were on their way.
+  const c = list[check.n]?.text === check.text ? list[check.n] : list.find((x) => x.text === check.text);
+  if (!c) return void toast("That check is gone, so the files weren't added", undefined, true);
+  c.files = [...(c.files ?? []), ...files.map((f) => f.id)];
+  c.evidence = typed.trim() || c.evidence || files.map((f) => f.name).join(", ");
+  setFiles(issueId, (old) => [...old, ...files]);
+  return updateIssue(issueId, { doneWhen: list }, { undo: `${i.key} evidence` });
+}
+
+/** Take a file off a check, and its name with it if that was all the evidence. */
+export function removeEvidence(issueId: string, n: number, file: Pick<Attachment, "id" | "name">) {
+  const i = db.issues[issueId];
+  if (!i) return;
+  const list = snapshot(i.doneWhen).map((c, k) => {
+    if (k !== n) return { ...c };
+    const { files = [], ...rest } = c;
+    const left = files.filter((id) => id !== file.id);
+    return { ...rest, evidence: !left.length && c.evidence === file.name ? null : c.evidence, ...(left.length && { files: left }) };
+  });
+  return updateIssue(issueId, { doneWhen: list }, { undo: `Removed ${file.name} from ${i.key}` });
+}
+
+/** Take a file off its note; undo puts it back. */
+export async function removeFile(file: Attachment) {
+  const api = repo.files;
+  if (!api) return;
+  const { id, issueId, commentId, name } = file;
+  const move = async (to: string | null) => {
+    const done = await call(api.move(id, to), to ? "put the file back" : "remove the file");
+    if (done) await loadDetail(issueId);
+    return done;
+  };
+  if (!(await move(null))) return;
+  const i = db.issues[issueId];
+  if (i) pushUndo(`Removed ${name} from ${i.key}`, { projectId: i.projectId, issueId }, () => void move(commentId), true, () => void move(null));
 }
 
 export async function addRef(issueId: string, url: string, title = ""): Promise<boolean> {

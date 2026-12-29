@@ -76,6 +76,10 @@ impl Sockets for Sent {
             .push((connection.into(), serde_json::from_str(body).unwrap()));
         Ok(true)
     }
+    async fn close(&self, connection: &str) -> Result<()> {
+        self.gone.lock().unwrap().insert(connection.into());
+        Ok(())
+    }
 }
 
 pub fn live() -> (Live, Arc<Sent>) {

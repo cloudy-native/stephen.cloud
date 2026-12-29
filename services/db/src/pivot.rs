@@ -22,25 +22,31 @@ macro_rules! in_ws {
 
 mod alerts;
 mod artifacts;
+mod attachments;
 mod builds;
 mod home;
 mod milestones;
 mod places;
 mod projects;
+mod related;
 mod releases;
 mod sessions;
+mod shares;
 mod tasks;
 mod tokens;
 
 pub(crate) use alerts::*;
 pub use artifacts::*;
+pub use attachments::*;
 pub use builds::*;
 pub use home::*;
 pub use milestones::*;
 pub use places::*;
 pub use projects::*;
+pub use related::*;
 pub(crate) use releases::*;
 pub use sessions::*;
+pub use shares::*;
 pub use tasks::*;
 pub use tokens::*;
 

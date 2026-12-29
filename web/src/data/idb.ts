@@ -467,7 +467,9 @@ export function createIdbRepository(): Repository {
       });
     },
 
+    files: null,
     tokens: null,
+    shares: null,
     push: null,
     github: null,
     history: null,
@@ -491,6 +493,7 @@ export function createIdbRepository(): Repository {
           },
           notes: () => onTask("comments"),
           links: () => onTask("refs"),
+          files: async () => [],
           places: () => owned("places"),
           artifacts: () => owned("artifacts"),
           sessions: () => owned("sessions"),

@@ -1,5 +1,9 @@
 # Agents
 
+## Related work
+
+The MCP planning reads batch related keys inside a workspace transaction after ranking. Only open same-project matches qualify. A failed lookup preserves the original list. A fast follow is a directed `issue_links` row of kind `fast_follow`, earlier task first. It never counts as a block. The task panel and `get` show both directions, including completed tasks. The existing claim guard still governs starting either task.
+
 ## A change from an agent
 
 `POST /mcp` is Streamable HTTP: one JSON-RPC message, one JSON reply, no server stream. The Lambda checks the token before
@@ -10,6 +14,14 @@ Clients keep that id for as long as they are connected, which can be days. So it
 `pivot::live_session` finds the session that is live on it. `checkin` after `wrap_up` starts a new session on the same
 connection (`sessions.connection`), so each keeps its own summary, log and links. `DELETE /mcp` ends the live one and never
 wipes a summary.
+
+Codex may connect again between two prompts of the same chat, which gives it a new `Mcp-Session-Id`. It also names the chat in
+the `_meta` of each tool call: `threadId`, and in newer versions `sessionId`, the thread that a chat's subagents share. For
+those calls the chat finds the session, not the connection (`pivot::conversation_session`, `sessions.conversation`,
+0034_conversations.sql): its open session, else the open one of this connection that no chat has yet, else its last. So
+its claims, log and `wrap_up` stay in one session, and two chats, or a chat and its fork, never share one, even on a shared connection.
+The id counts only for the member whose token sent it. The session that each new connection opens stays empty if the chat
+already has one. Clients that name no chat go by the connection.
 
 `capture` can set the priority, Done-when checks, links and blockers of a new task in the same call. They are saved in one
 transaction, so a bad link or blocker leaves no half-filed task.
@@ -40,6 +52,12 @@ the app and every agent get the same answer.
   on the task for an hour (nothing in `changes` for that session and task), because clients often vanish without ending
   their session. `takeOver: true` replaces a live claim, for when the human says so; the work log records whom it was taken
   from. Leaving Doing by any path drops the claim (a trigger), and a person moving a task in the app claims nothing.
+
+- **Two agents, one day plan.** `plan_day` and `wrap_up` change Today under a lock per workspace (`lock_plan` in
+  `db/src/pivot/home.rs`), so each write sees the one before it. `add` and `remove` touch only the tasks they name, and
+  `planTomorrow` only adds. `items` replaces the day, so it carries the `version` the agent read, a hash of the plan's tasks,
+  slots and order. An old version is refused with the current plan, and so is a write with no version that would take
+  a task off. The app still saves the whole day as the tab shows it, without a version.
 
 With [GitHub](github.md) connected, `checkin` and `standup` say how each linked PR stands, and a merge moves the task to Verify.
 Without it, the agent checks with its own access and proposes Verify.

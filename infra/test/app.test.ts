@@ -9,6 +9,8 @@ import { describe, it } from "node:test";
 interface Live {
   url?: string;
   plan?: string;
+  /** The domain its passkeys belong to; unset: its address. */
+  passkeys?: string;
   account?: string;
   /** The account's Lambda limit. */
   limit?: string;
@@ -36,7 +38,7 @@ function deploy(
     writeFileSync(path.join(dir, "bin", name), `#!/usr/bin/env bash\n${body}\n`);
     chmodSync(path.join(dir, "bin", name), 0o755);
   };
-  stub("aws", `case "$*" in *describe-db-clusters*) ${cluster} ;; *WebUrl*) echo ${live.url ?? "https://d1.cloudfront.net"} ;; *PIVOT_PLAN*) echo ${live.plan ?? "own"} ;; *get-caller-identity*) echo ${live.account ?? "111122223333"} ;; *get-account-settings*) echo ${live.limit ?? "1000"} ;; *get-email-identity*"--email-identity example.com "*) echo ${live.verified ?? "True"} ;; *"sesv2 get-account "*) echo ${live.production ?? "True"} ;; *list-hosted-zones*) echo /hostedzone/Z1 ;; *CertificateArn*) echo arn:cert ;; *) ${stack} ;; esac`);
+  stub("aws", `case "$*" in *describe-db-clusters*) ${cluster} ;; *WebUrl*) echo ${live.url ?? "https://d1.cloudfront.net"} ;; *UserPoolId*) echo pool ;; *get-user-pool-mfa-config*) echo ${live.passkeys ?? (live.url ?? "https://d1.cloudfront.net").slice(8)} ;; *PIVOT_PLAN*) echo ${live.plan ?? "own"} ;; *get-caller-identity*) echo ${live.account ?? "111122223333"} ;; *get-account-settings*) echo ${live.limit ?? "1000"} ;; *get-email-identity*"--email-identity example.com "*) echo ${live.verified ?? "True"} ;; *"sesv2 get-account "*) echo ${live.production ?? "True"} ;; *list-hosted-zones*) echo /hostedzone/Z1 ;; *CertificateArn*) echo arn:cert ;; *) ${stack} ;; esac`);
   stub("bun", "exit 0");
   stub("git", `case "$1" in status) printf %s "${live.changes ?? ""}" ;; *) ${live.tag ? `echo ${live.tag}` : "exit 128"} ;; esac`);
   stub("bunx", `echo "$* \${PIVOT_DB_NAME-new} \${PIVOT_DB_ADMIN-new}\${PIVOT_API_RESERVE+ reserve=\$PIVOT_API_RESERVE}" >"${dir}/ran"`);
@@ -102,6 +104,22 @@ describe("app.sh", () => {
     // Already explicit, or nothing to lose.
     assert.match(over({ STEPHEN_DOMAIN: "none" }, { url }), /^cdk deploy Pivot /);
     assert.match(over(other), /^cdk deploy Pivot /);
+  });
+
+  it("asks before it changes the domain passkeys belong to", () => {
+    const url = "https://app.example.com";
+    const app = { STEPHEN_DOMAIN: "app.example.com" };
+    const parent = { ...app, STEPHEN_PASSKEY_DOMAIN: "Example.com" };
+    assert.throws(() => over(parent, { url }), /passkeys go from app\.example\.com to example\.com[^]*Nothing was deployed/);
+    assert.match(over(parent, { url, typed: "Pivot\n" }), /^cdk deploy Pivot /);
+    assert.match(over(parent, { url, passkeys: "example.com" }), /^cdk deploy Pivot /);
+    // Leaving the setting out would move them back.
+    assert.throws(() => over(app, { url, passkeys: "example.com" }), /from example\.com to app\.example\.com/);
+    // An AWS CLI that doesn't say: the address decides.
+    assert.match(over(app, { url, passkeys: "None" }), /^cdk deploy Pivot /);
+    // A new address under the same parent keeps them.
+    const moved = { ...parent, STEPHEN_DOMAIN: "new.example.com" };
+    assert.throws(() => over(moved, { url, passkeys: "example.com" }), (e: Error) => /address goes/.test(e.message) && !/passkeys go/.test(e.message));
   });
 
   it("asks before it changes the live plan", () => {

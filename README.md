@@ -156,7 +156,7 @@ aws cloudformation update-termination-protection --region $region --stack-name $
 aws cloudformation delete-stack --region $region --stack-name $stack
 ```
 
-On purpose, this leaves a final database snapshot, the backup bucket, the user pool, the site bucket, the logs and the key that sealed Jira tokens. If the app had its own domain, delete its small certificate stack too (`Stephen-<region>-Cert`, in us-east-1). Delete them by hand when you're sure.
+On purpose, this leaves a final database snapshot, the backup bucket, the bucket with tasks' files, the user pool, the site bucket, the logs and the key that sealed Jira tokens. If the app had its own domain, delete its small certificate stack too (`Stephen-<region>-Cert`, in us-east-1). Delete them by hand when you're sure.
 
 ## Workspaces and tenancy
 
@@ -166,7 +166,9 @@ Stephen is multitenant. Every account gets a workspace of its own on its first c
 - **Postgres enforces it.** Every tenant table has row-level security on its workspace. Requests and import jobs run as the role `pivot_app`, with the workspace set for one transaction; with none set, they see nothing.
 - **The history can only grow.** The `changes` table has the same policy, and `pivot_app` may add and read rows but not change or delete them.
 - **References can't cross.** Every foreign key between tenant tables includes `workspace_id`.
-- **The owner role, which bypasses those policies, is used in a short list of places**: finding the workspace for a sign-in, token or OAuth code, creating or [releasing](#commands) one, migrations, backups and the demo reset (off unless `ALLOW_DEMO_RESET` is set). A test fails if that list grows.
+- **The owner role, which bypasses those policies, is used in a short list of places**: finding the workspace for a sign-in, token, OAuth code or share link, creating or [releasing](#commands) one, migrations, backups, the nightly sweep of unused files and the demo reset (off unless `ALLOW_DEMO_RESET` is set). A test fails if that list grows.
+- **A share link opens one project, to read.** Its token (`pvs_…`, stored as a SHA-256) picks the workspace and the project, works only on `GET /api/shared/…`, and ends when the owner removes it or its date passes ([how](docs/design/sharing.md)).
+- **Files** are in a private bucket under their workspace's id. The API looks a file up in the caller's workspace before it signs an address to it, which works for 15 minutes ([how](docs/design/attachments.md)).
 - **Jira tokens and GitHub keys** are sealed with the workspace id, so one copied to another workspace doesn't open. Each workspace has a GitHub App of its own, and a webhook has to be signed with that app's secret. Import queue messages name a workspace and a job, and a job only runs in its own.
 
 `services/db/tests/tenancy.rs` checks the live schema and every table, so a new table without a policy fails the build. `services/api/src/tests/tenancy.rs` has one workspace attack another through every REST route that takes an id and every MCP tool.
@@ -179,7 +181,7 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 |---|---|
 | `services/api` | Rust API Lambda (axum on `lambda_http`), modular monolith: REST for the app (`/api/*`: projects, tracks, milestones, places, artifacts, tasks, Today, home, tokens) and the MCP server (`/mcp`) with its OAuth endpoints (`/oauth/*`, `/.well-known/*`) |
 | `services/db` | Data layer: Aurora via the RDS Data API, SQL migrations, demo seed, row-level security by workspace |
-| `services/ops` | Rust ops Lambda: runs migrations (each stack update, via a CDK Trigger), nightly JSON export and restore |
+| `services/ops` | Rust ops Lambda: runs migrations (each stack update, via a CDK Trigger), nightly JSON export and restore, and the nightly sweep of files no task uses |
 | `services/worker` | Rust SQS worker for domain events (partial batch failures, DLQ). Nothing publishes events yet |
 | `services/push` | Web Push: encrypts a notification for one browser and posts it to that browser's push service; reaches no other host |
 | `services/github` | Read-only GitHub client: pull requests, their checks and review threads, workflow runs, releases, security alerts, a fixed list of requests to `api.github.com`, app sign-in, webhook signatures ([how](docs/design/github.md)) |
@@ -200,6 +202,7 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 
 - CloudFront + private S3 (OAC) for the SPA; `/api/*` proxied to the HTTP API (same origin, no CORS)
 - API Gateway HTTP API, throttled, to the API Lambda (arm64, `provided.al2023`). `GET /api/health` is public; `/mcp`, `/oauth/*`, `/.well-known/*` and `/hooks/*` (GitHub's signed webhooks) are checked by the Lambda; the rest of `/api` needs a Cognito ID token (JWT authorizer)
+- Files on tasks: a private, versioned S3 bucket that browsers send to and read from directly, at addresses the API signs. Deleted files stay 30 days as old versions. The nightly export doesn't hold them
 - Aurora Serverless v2 PostgreSQL 17 (pgvector), 0 ACU minimum, up to 4 ACUs with auto-pause after 30 min (less with [a smaller size](#choose-the-database-size)), Data API only: Lambdas stay out of the VPC (isolated subnets, no NAT). First request after a pause gets a 503 for ~15 s; the SPA shows "Waking Stephen" and retries, and `/mcp` and token requests wait it out
 - Row-level security: request traffic runs as role `pivot_app` with `app.ws` set per transaction. An account's first API call creates its workspace, empty until the person adds a project or asks for the demo ones
 - EventBridge bus `pivot`; rule `source: pivot.*` to an SQS work queue + DLQ, drained by the worker. In place for later: nothing publishes to it yet
@@ -209,7 +212,14 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 - Jira importer: its own SQS queue (+ DLQ) feeding the importer Lambda (5 min, 2 at a time); a Secrets Manager secret holds the key that seals Jira API tokens and GitHub app keys
 - Logs with fixed retention; no NAT, RDS Proxy, KMS keys, or provisioned concurrency. Idle cost: Aurora storage plus two Secrets Manager secrets (~$0.80/month)
 - Stephen data: Aurora keeps 35 days of automated backups (point-in-time restore), has deletion protection, and leaves a final snapshot if the cluster is ever deleted or replaced. A nightly export (19:00 UTC) writes every table as JSON to a versioned backup bucket that is retained when the stack is deleted (exports kept 365 days)
-- Termination protection on the stack and deletion protection on Cognito; the user pool, site bucket, logs and sealing key are retained if the stack is deleted
+- Termination protection on the stack and deletion protection on Cognito; the user pool, site bucket, files bucket, logs and sealing key are retained if the stack is deleted
+
+## Continuous integration
+
+Every PR runs the web and website checks, including the demo seed check. PRs limited to `web/`, `website/` and
+`docs/` skip the server jobs. Other PRs and all pushes to `main` also run PostgreSQL-backed Rust tests in parallel
+with the ARM64 Lambda build and CDK synthesis. A new push to a PR cancels its previous run. The `build` check
+requires the web job and any required server jobs to pass. The website check runs separately.
 
 ## Commands
 

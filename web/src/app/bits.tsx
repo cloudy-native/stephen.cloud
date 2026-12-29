@@ -357,6 +357,7 @@ const ICONS = {
   check: "M5 12l5 5L20 7",
   history: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2",
   refresh: "M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7",
+  clip: "M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9",
   link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
 } as const;
 export type IconName = keyof typeof ICONS;
@@ -380,5 +381,27 @@ export function Icon(props: { name: IconName; size?: number; label?: string }) {
     >
       <path d={ICONS[props.name]} />
     </svg>
+  );
+}
+
+export function ProjectTabs<T extends string>(props: { tabs: readonly (readonly [T, string])[]; active: T; open: (tab: T) => void }) {
+  return (
+    <nav class="seg" aria-label="Project view">
+      <For each={props.tabs}>
+        {([tab, label]) => (
+          <button class={{ on: props.active === tab }} aria-pressed={props.active === tab ? "true" : "false"} onClick={() => props.open(tab)}>
+            {label}
+          </button>
+        )}
+      </For>
+    </nav>
+  );
+}
+
+export function ClosePanel(props: { close: () => void }) {
+  return (
+    <button class="ghost iconbtn" title="Close (Esc)" aria-label="Close" onClick={props.close}>
+      <Icon name="close" size={18} />
+    </button>
   );
 }

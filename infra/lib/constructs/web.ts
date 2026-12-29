@@ -32,6 +32,8 @@ export interface WebProps {
   domain?: { name: string; certificate: ICertificate };
   /** The live-updates WebSocket (`wss://…`), which the app may connect to. */
   liveOrigin: string;
+  /** The bucket with tasks' files, which the app sends files to and shows pictures from. */
+  filesOrigin: string;
   /** Sent with every call to the API, which refuses calls without it. Only a hosted stack has one. */
   edgeSecret?: string;
 }
@@ -39,18 +41,18 @@ export interface WebProps {
 /**
  * What the app's pages may load and talk to. Text from agents is rendered from elements alone
  * (web/src/app/Markdown.tsx); this is the second line if that ever slips: no inline or foreign script, no
- * plugins, no framing, and connections only to this origin, Cognito and the live WebSocket. Forms may also go to
+ * plugins, no framing, and connections only to this origin, Cognito, the live WebSocket and the bucket with tasks' files. Forms may also go to
  * GitHub: Settings posts the one that makes a workspace's app (web/src/app/postForm.ts). Styles allow inline
  * because Solid's templates set style attributes.
  */
-export function contentSecurityPolicy(region: string, liveOrigin: string): string {
+export function contentSecurityPolicy(region: string, liveOrigin: string, filesOrigin: string): string {
   return [
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    `img-src 'self' data: blob: ${filesOrigin}`,
     "font-src 'self'",
-    `connect-src 'self' https://cognito-idp.${region}.amazonaws.com ${liveOrigin}`,
+    `connect-src 'self' https://cognito-idp.${region}.amazonaws.com ${liveOrigin} ${filesOrigin}`,
     "manifest-src 'self'",
     "worker-src 'self'",
     "object-src 'none'",
@@ -108,7 +110,7 @@ export class Web extends Construct {
       responseHeadersPolicyName: `${cfg.name}-${region}-web`,
       comment: `${cfg.product} web headers (${cfg.name})`,
       securityHeadersBehavior: {
-        contentSecurityPolicy: { contentSecurityPolicy: contentSecurityPolicy(region, props.liveOrigin), override: true },
+        contentSecurityPolicy: { contentSecurityPolicy: contentSecurityPolicy(region, props.liveOrigin, props.filesOrigin), override: true },
         strictTransportSecurity: { accessControlMaxAge: Duration.days(365), includeSubdomains: true, override: true },
         contentTypeOptions: { override: true },
         frameOptions: { frameOption: HeadersFrameOption.DENY, override: true },

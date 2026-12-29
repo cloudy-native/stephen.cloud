@@ -21,6 +21,7 @@ flowchart LR
   GitHub -->|webhooks| CF
   API --> Live[(DynamoDB: live updates)]
   Importer --> Live
+  Browser <-->|files, at signed addresses| Files[(S3: files on tasks)]
   Browser <-->|WebSocket| WS[WebSocket API]
   WS -->|connect| Connect[Connect Lambda] --> Live
   API -->|version number| WS
@@ -59,8 +60,8 @@ would break something:
   the tests' `PIVOT_TEST_PG`. Nobody sets these by hand, except the last.
 - **Tokens** still start with `pvt_`. The command line also reads its settings under their old names, `PIVOT_URL` and so on.
 
-The deploy settings in `infra/.env` are `STEPHEN_REGION`, `STEPHEN_DOMAIN` and so on. All but `STEPHEN_ACCOUNT` and
-`STEPHEN_MAIL_FROM` have an older name. Those old names, `PIVOT_REGION` and so on, still work: `infra/scripts/env.sh` turns them into the new ones for
+The deploy settings in `infra/.env` are `STEPHEN_REGION`, `STEPHEN_DOMAIN` and so on. All but `STEPHEN_ACCOUNT`,
+`STEPHEN_PASSKEY_DOMAIN` and `STEPHEN_MAIL_FROM` have an older name. Those old names, `PIVOT_REGION` and so on, still work: `infra/scripts/env.sh` turns them into the new ones for
 the scripts and prints a reminder, and `setting` in `infra/lib/config.ts` falls back to them. The environment wins over the
 file whichever name each uses, then the new name wins over the old, so `STEPHEN_STACK=Stephen-test` can't be overruled by an
 old line in the file.
@@ -69,7 +70,7 @@ Choices everything else depends on:
 
 - **Idle costs nothing much.** Aurora pauses after 30 minutes without a query (5 or 15 with a smaller
   [size](#database-size)) and takes about 15 seconds to wake. So an open tab may never query it on a
-  timer. The one scheduled job is the nightly export.
+  timer. The scheduled jobs are the nightly export and, at the same time, the sweep of [unused files](design/attachments.md#removing).
 - **One API program.** The app's REST routes and the MCP tools are in the same Rust Lambda and use the same data layer
   (`services/db`), so a rule is written once.
 - **The command line has no API of its own.** `cli/stephen.mjs` is one file without dependencies that calls the MCP tools, so every
@@ -77,7 +78,7 @@ Choices everything else depends on:
 - **No AI inside.** Agents connect to Stephen. It calls no model.
 - **Lambdas stay out of the VPC.** They reach Aurora only through the RDS Data API.
 - **A deploy checks where it is going.** `app.sh` stops in an AWS account other than `STEPHEN_ACCOUNT`, and asks you to type the
-  stack's name before it changes the live address (which breaks passkeys) or the live [plan](design/hosted.md).
+  stack's name before it changes the live address or passkey domain (which breaks passkeys) or the live [plan](design/hosted.md).
 - **Migrations go first.** A deploy migrates the database before it updates the API and importer Lambdas, so a migration must
   also suit the code that is still running.
 
@@ -108,6 +109,8 @@ Each has a page of its own, in [`design/`](design):
 | [The app](design/app.md) | Addresses, saving a change, rendering Markdown, the logo |
 | [Agents](design/agents.md) | A tool call, sessions, what passes between sessions and to you |
 | [Accounts](design/accounts.md) | Sign-in, tokens, workspaces, limits |
+| [Files on tasks](design/attachments.md) | Pictures and files on notes and as evidence: where they are, who can read them, limits |
+| [Share links](design/sharing.md) | One project, read-only, without an account: what a link shows and how it ends |
 | [The hosted app](design/hosted.md) | The stack strangers sign up to, beside your own; its settings and releases |
 | [Milestones](design/milestones.md) | Which one is current, what closing does, releases that close one |
 | [Live updates and notifications](design/live-updates.md) | How open tabs and devices hear about a change |
@@ -124,6 +127,7 @@ Each has a page of its own, in [`design/`](design):
 | --- | --- | --- |
 | Aurora | everything people and agents write | 35 days of point-in-time restore, plus the nightly export |
 | Backup bucket (S3) | nightly JSON export of every table, kept 365 days | kept when the stack is deleted |
+| Files bucket (S3) | files on tasks; deleted ones 30 more days | the tasks stay, without their files; the bucket is kept when the stack is deleted |
 | Cognito | accounts and passkeys | people need new accounts; see [release](../README.md#commands) |
 | DynamoDB | live-update tickets, connections, versions | nothing: tabs reconnect |
 | Secrets Manager | the database login, the key that seals Jira tokens | connect Jira again |

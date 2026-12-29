@@ -3,6 +3,32 @@
 What changed in each version of Pivot, newest first. Published at [pivot.dinsor.org/releases](https://pivot.dinsor.org/releases/).
 New versions are added by [scripts/release.ts](scripts/release.ts) from the "Release notes" section of merged pull requests.
 
+## 1.9.0 (2026-12-29)
+
+- Shared boards fit the screen without sideways scrolling and use the same compact controls as the project workspace.
+- Shared tickets show project, track, milestone, due date, type, priority, labels and timestamps in labeled rows.
+- Agents can see open tickets that share a pull request, an exact build run or a dependency when planning your day.
+- Show how Stephen guides a day across AI projects
+- Restore related-work planning, fast follows and handoffs to main
+- Show the same app update notice on shared read-only pages
+- Fix missing planning results when Stephen connects late in Codex by adding an optional recovery helper.
+
+## 1.8.0 (2026-12-27)
+
+- Share a project with a link: anyone who has it can read the project without an account, and follow along live.
+- Give a share link an end date, or remove it at any time to stop it at once.
+- Readers can open ticket details and see when public fields changed without exposing private notes, actors or old text.
+- Readers can filter and group tickets, follow blockers and see progress diagrams.
+- Readers can sort tickets by priority, status, title or latest update and restore the default order.
+- Readers can switch between list and board, open cards in the read-only drawer and keep their filters and ordering.
+
+## 1.7.0 (2026-12-26)
+
+- The GitHub use cases in the docs now show which of your tasks wait, and what frees them, beside the steps.
+- The video on the home page shows the app as it looks now, with the drawings of what a task waits for, the GitHub steps and the history.
+- The key to the shapes in History is now at the top, above the sessions.
+- Fix messy search results: every result has the same height, and keys and statuses line up.
+
 ## 1.6.0 (2026-12-26)
 
 - Add a pull request to a task from the + beside its links.

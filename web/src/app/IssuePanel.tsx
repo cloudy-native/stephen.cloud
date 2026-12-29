@@ -4,6 +4,7 @@ import type { DoneCheck, Issue, IssuePatch } from "../data/types";
 import { awaited, awaitedBuilds, checked } from "../data/gates";
 import { byDue, isRun, isWorkflow, prName, readyForDone, unmetChecks, webUrl } from "../data/rules";
 import { isOpen, PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
+import { AttachButton, createDrafts, DraftList, FileList, send, takesFiles } from "./Attachments";
 import { BuildForm, BuildLine } from "./Builds";
 import { TaskHistory } from "./Changes";
 import { GateJoin } from "./Gates";
@@ -11,10 +12,11 @@ import { Markdown } from "./Markdown";
 import { DoneButton } from "./DoneButton";
 import { MilestoneNote, shortDate } from "./Milestones";
 import { Step } from "./Step";
-import { Avatar, CopyButton, Icon, MenuItems, PrNotes, PrPill, relTime, StatusPill, TypeIcon } from "./bits";
+import { ClosePanel, Avatar, CopyButton, Icon, MenuItems, PrNotes, PrPill, relTime, StatusPill, TypeIcon } from "./bits";
 import {
   addBuild,
   addComment,
+  addEvidence,
   addRef,
   closePanel,
   db,
@@ -27,6 +29,8 @@ import {
   planToggle,
   projects,
   projectTracks,
+  removeEvidence,
+  removeFile,
   removeRef,
   repo,
   seesBuilds,
@@ -44,6 +48,7 @@ export function IssuePanel(props: { id: string }) {
   let commentEl!: HTMLTextAreaElement;
   const [comment, setComment] = createSignal("");
   const [menu, setMenu] = createSignal(false);
+  const drafts = createDrafts(() => props.id);
 
   createEffect(
     () => props.id,
@@ -68,9 +73,11 @@ export function IssuePanel(props: { id: string }) {
   };
   const submitComment = () => {
     const body = comment().trim();
-    if (!body) return;
-    addComment(props.id, body);
+    if (drafts.sending()) return void toast("Still sending a file. Save the note when it's there.");
+    if (!body && !drafts.files().length) return;
+    addComment(props.id, body, drafts.files());
     setComment("");
+    drafts.clear();
   };
   const unmet = () => issue()?.doneWhen.filter((c) => !c.evidence?.trim()).length ?? 0;
   const needsResolution = () => {
@@ -118,9 +125,7 @@ export function IssuePanel(props: { id: string }) {
                 </MenuItems>
               </Show>
             </span>
-            <button class="ghost iconbtn" title="Close (Esc)" aria-label="Close" onClick={closePanel}>
-              <Icon name="close" size={18} />
-            </button>
+            <ClosePanel close={closePanel} />
           </header>
           <textarea
             ref={summaryEl}
@@ -317,29 +322,41 @@ export function IssuePanel(props: { id: string }) {
 
           <h3>Activity</h3>
           <ul class="comments">
-            <For each={extra()?.comments ?? []}>
+            {/* By id: a note drawn again would load its pictures again. */}
+            <For each={extra()?.comments ?? []} keyed={(c) => c.id}>
               {(c) => (
-                <li class={{ log: c.kind === "log" }}>
-                  <Avatar user={db.users[c.authorId]} size={24} />
+                <li class={{ log: c().kind === "log" }}>
+                  <Avatar user={db.users[c().authorId]} size={24} />
                   <div>
-                    <b>{c.kind === "log" ? "Agent work log" : db.users[c.authorId]?.name}</b> <span class="muted">{relTime(c.createdAt)}</span>
-                    <Markdown text={c.body} />
+                    <b>{c().kind === "log" ? "Agent work log" : db.users[c().authorId]?.name}</b> <span class="muted">{relTime(c().createdAt)}</span>
+                    <Markdown text={c().body} />
+                    <FileList files={(extra()?.files ?? []).filter((f) => f.commentId === c().id)} onRemove={(f) => void removeFile({ ...f })} />
                   </div>
                 </li>
               )}
             </For>
           </ul>
-          <textarea
-            ref={commentEl}
-            rows={2}
-            placeholder="Add a note… (⏎ to save, ⇧⏎ newline)"
-            value={comment()}
-            onInput={(e) => setComment(e.currentTarget.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) (e.preventDefault(), submitComment());
-              if (e.key === "Escape") e.currentTarget.blur();
-            }}
-          />
+          <div class="composer" {...takesFiles(drafts.add)}>
+            <textarea
+              ref={commentEl}
+              rows={2}
+              placeholder="Add a note… (⏎ to save, ⇧⏎ newline)"
+              value={comment()}
+              onInput={(e) => setComment(e.currentTarget.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) (e.preventDefault(), submitComment());
+                if (e.key === "Escape") e.currentTarget.blur();
+              }}
+            />
+            <AttachButton label="Attach files (or paste, or drop them here)" onFiles={drafts.add} />
+            <DraftList drafts={drafts} />
+            {/* Enter in the box saves too, but after picking a file the box may be empty and out of mind. */}
+            <Show when={drafts.list().length}>
+              <button class="primary" disabled={drafts.sending()} onClick={submitComment}>
+                Add note
+              </button>
+            </Show>
+          </div>
           <TaskHistory id={i().id} />
           <p class="muted small">
             Created {relTime(i().createdAt)} · Updated {relTime(i().updatedAt)}
@@ -451,6 +468,18 @@ function DoneWhen(props: { issue: Issue; set: (p: IssuePatch, label?: string) =>
   let list!: HTMLUListElement;
   let adding!: HTMLInputElement;
   const checks = () => props.issue.doneWhen;
+  const [sending, setSending] = createSignal<number | null>(null);
+  /** Evidence typed in the box but not saved yet stays. */
+  const attach = async (n: number, files: File[]) => {
+    const { id } = props.issue;
+    const { text } = checks()[n];
+    const box = list.querySelectorAll<HTMLTextAreaElement>(".evidence")[n];
+    setSending(n);
+    const sent = await send(id, files);
+    setSending(null);
+    addEvidence(id, { n, text }, sent, box?.isConnected ? box.value : "");
+  };
+  const filesOf = (c: DoneCheck) => (db.details[props.issue.id]?.files ?? []).filter((f) => c.files?.includes(f.id));
   const save = (next: DoneCheck[], label: string) => props.set({ doneWhen: next }, `${props.issue.key} ${label}`);
   const remove = (n: number) => save(checks().filter((_, k) => k !== n).map((x) => ({ ...x })), "check removed");
   /** By keyboard: stay in the box that takes its place, or go to "Add a check" after the last. */
@@ -472,7 +501,7 @@ function DoneWhen(props: { issue: Issue; set: (p: IssuePatch, label?: string) =>
           {/* By place: saving replaces every check, and rows drawn again would lose the focus on its way to the next box. */}
           <For each={checks()} keyed={false}>
             {(c, n) => (
-              <li class={{ met: !!c().evidence }}>
+              <li class={{ met: !!c().evidence }} {...takesFiles((files) => void attach(n, files))}>
                 <span class="grow">{c().text}</span>
                 <textarea
                   class="evidence"
@@ -493,10 +522,12 @@ function DoneWhen(props: { issue: Issue; set: (p: IssuePatch, label?: string) =>
                     save(checks().map((x, k) => (k === n ? { ...x, evidence } : { ...x })), "evidence");
                   }}
                 />
-                {/* Not a Tab stop, so that Tab goes from box to box; the keyboard has the shortcut above. */}
+                {/* Neither is a Tab stop, so that Tab goes from box to box; the keyboard can paste a file, and has the shortcut above. */}
+                <AttachButton label={sending() === n ? "Sending…" : "Attach a picture or file as evidence"} busy={sending() !== null} aside onFiles={(files) => void attach(n, files)} />
                 <button class="link muted" tabindex="-1" aria-label="Remove check" title="Remove check" onClick={() => remove(n)}>
                   ×
                 </button>
+                <FileList files={filesOf(c())} onRemove={(f) => void removeEvidence(props.issue.id, n, { ...f })} />
               </li>
             )}
           </For>
@@ -580,7 +611,7 @@ function Links(props: { issue: Issue }) {
         <For each={extra()?.refs ?? []}>
           {(r) => (
             <li>
-              <span class="kind">{r.kind}</span>
+              <span class="kind">{r.fixes === false ? "reference" : r.kind}</span>
               <a href={r.url} target="_blank" rel="noopener noreferrer" class="ellipsis" title={r.title ? `${r.title}\n${r.url}` : r.url}>
                 {r.title || prName(r.url) || r.url}
               </a>
@@ -593,6 +624,17 @@ function Links(props: { issue: Issue }) {
               <button class="link muted" aria-label={`Remove link ${r.title || r.url}`} title="Remove link" onClick={() => removeRef(props.issue.id, { ...r })}>
                 ×
               </button>
+            </li>
+          )}
+        </For>
+        <For each={extra()?.fastFollows ?? []}>
+          {(f) => (
+            <li>
+              <span class="kind">{f.direction === "next" ? "follow-up" : "follows"}</span>
+              <button class="link ellipsis" title={f.summary} onClick={() => openIssue(f.id)}>
+                {f.key} {f.summary}
+              </button>
+              <StatusPill status={f.status} />
             </li>
           )}
         </For>

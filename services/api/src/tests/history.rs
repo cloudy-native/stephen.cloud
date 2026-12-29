@@ -405,6 +405,7 @@ async fn everything_can_be_exported() {
         "tasks",
         "notes",
         "links",
+        "files",
         "places",
         "artifacts",
         "sessions",

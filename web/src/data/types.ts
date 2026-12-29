@@ -182,6 +182,21 @@ export interface DoneCheck {
   text: string;
   /** A link, test run or note. The check is met when this is set. */
   evidence: string | null;
+  /** Files that are evidence too, by id: see IssueDetail.files. */
+  files?: string[];
+}
+
+/** A file on a task, on a note or as evidence. What is in it comes from `Repository.files`. */
+export interface Attachment {
+  id: string;
+  issueId: string;
+  /** The note it is on; null for evidence. */
+  commentId: string | null;
+  name: string;
+  type: string;
+  /** In bytes. */
+  size: number;
+  createdAt: string;
 }
 
 export interface Issue {
@@ -241,6 +256,7 @@ export interface Ref {
   createdAt: string;
   /** A pull request on a connected GitHub. */
   pr?: PrStatus;
+  fixes?: boolean;
 }
 
 export type Checks = "none" | "running" | "passed" | "failed";
@@ -336,6 +352,9 @@ export interface IssueDetail extends Issue {
   artifacts: Artifact[];
   blocks: IssueLinkRef[];
   blockedBy: IssueLinkRef[];
+  fastFollows?: (IssueLinkRef & { direction: "next" | "after" })[];
+  /** Those in use. Absent offline. */
+  files?: Attachment[];
   /** Absent offline. */
   builds?: Build[];
 }
@@ -367,7 +386,13 @@ export type IssuePatch = Partial<
 
 export type NewIssue = IssuePatch & Pick<Issue, "summary"> & { id?: string; projectId: string };
 
+export interface Handoff extends IssueLinkRef {
+  kind: "after" | "next" | "sharedPr";
+}
+
 export interface PlanItem {
+  handoffs?: Handoff[];
+  next?: string | null;
   issueId: string;
   slot: "must" | "stretch";
   carried: number;
@@ -419,6 +444,34 @@ export interface Token {
   token?: string;
 }
 
+/** A link that lets anyone who has it read one project. */
+export interface ShareLink {
+  id: string;
+  projectId: string;
+  /** Who it is for. */
+  name: string;
+  createdAt: string;
+  /** Null: works until it is removed. */
+  expiresAt: string | null;
+  /** Only in the response that created it. */
+  token?: string;
+}
+
+/** What a share link shows: `shared_project` in services/db/src/pivot/shares.rs decides. */
+export interface SharedTask
+  extends Pick<Issue, "id" | "key" | "type" | "summary" | "description" | "status" | "priority" | "trackId" | "milestoneId" | "doneWhen" | "resolution" | "labels" | "updatedAt"> {
+  /** Keys of the unfinished tasks it waits for. */
+  blockedBy: string[];
+  links: Pick<Ref, "url" | "title">[];
+}
+export interface SharedProject {
+  project: Pick<Project, "key" | "short" | "color" | "name" | "stage">;
+  tracks: Pick<Track, "id" | "name">[];
+  milestones: Pick<Milestone, "id" | "name" | "due" | "state">[];
+  tasks: SharedTask[];
+  version: number | null;
+}
+
 /** One entry in the history: what changed, when, and who did it. */
 export interface Change {
   id: string;
@@ -428,7 +481,7 @@ export interface Change {
   via: "app" | "agent" | "import" | "system" | "github";
   agent: string;
   sessionId: string | null;
-  kind: "project" | "task" | "track" | "milestone" | "place" | "artifact" | "note" | "log" | "link" | "block" | "build" | "token" | "import";
+  kind: "project" | "task" | "track" | "milestone" | "place" | "artifact" | "note" | "log" | "link" | "file" | "block" | "build" | "token" | "share" | "import";
   action: "created" | "changed" | "deleted" | "restored" | "merged" | "revoked" | "imported";
   projectId: string | null;
   fromProjectId: string | null;
@@ -519,7 +572,7 @@ export interface CostPage {
   costs: { projectId: string | null; week: string; usd: number | null; said: number; sessions: number }[];
 }
 
-export const EXPORT_PARTS = ["projects", "tracks", "milestones", "tasks", "notes", "links", "places", "artifacts", "sessions", "history"] as const;
+export const EXPORT_PARTS = ["projects", "tracks", "milestones", "tasks", "notes", "links", "files", "places", "artifacts", "sessions", "history"] as const;
 export type ExportPart = (typeof EXPORT_PARTS)[number];
 export interface ExportPage {
   items: unknown[];

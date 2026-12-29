@@ -96,6 +96,21 @@ Dropping a task asks why, or which task replaces it. Deleting is for mistakes: u
 with its notes, work log, links, blocks and place on Today. Stephen keeps a deleted task for 30 days for this, and its
 [history](history.md) for good.
 
+## Attach pictures and files
+
+A note can carry files, and so can a check: a screenshot is often the best evidence there is.
+
+- **On a note**: press the paperclip beside *Add a note*, paste a screenshot, or drop files there. Add words if you like, then
+  save the note.
+- **As evidence**: press the paperclip beside the check, or paste into its evidence box. The check then counts as having evidence.
+
+Pictures show in place, and open larger when you press them. Other files download. **×** takes a file off, and undo puts it back.
+
+Agents can do both too: [attach a file](agent-tools.md#files) to their work log or as evidence, and open the ones you attached.
+
+A file can be up to 100 MB. On the Free plan it is 10 MB, and 100 MB for all of them; files you remove make room within a day, and those
+of a deleted task after 30 days. People with a [share link](#share-a-project) don't see files.
+
 ## Tell agents what they need to know
 
 <img src="images/project.webp" alt="The Project tab with badge, brief, rules and milestones">
@@ -104,6 +119,44 @@ The **Project** tab holds the brief (what and why) and rules ("never push tags w
 reads first. Below are milestones, where you change a name, a date or what done looks like in place, and mark one done or
 dropped. Then **places** (where the work lives, which is how an agent finds the project), artifacts and past agent sessions.
 [Milestones](milestones.md) says how to use them.
+
+## Share a project
+
+**Share**, on the **Project** tab, makes a link that lets anyone who has it read the project, without an account. They can't
+change anything, and the page updates while they watch.
+
+Readers can use **Sort by** in the header to order tasks within each group by priority, status, title or latest update.
+**Default order** restores the original list. Sorting only affects the reader’s view.
+
+1. Say who it's for and how long it should work: 7, 30 or 90 days, or until you remove it.
+2. Copy the link. It is shown only once, because Stephen keeps no copy. If you lose it, make another.
+3. **Remove** ends a link at once, also for someone who has the page open.
+
+| They see | They don't see |
+| --- | --- |
+| The project's name and stage, tracks and milestones | The brief and rules, which are written for agents |
+| Every task: title, description, status, priority, labels | Notes, the work log and attached files |
+| Done-when checks with their evidence, and why a task was dropped | What a **Needs you** step asks: the task only says *Waiting* |
+| Links on a task, such as pull requests | Places, artifacts, sessions, costs and private history |
+| Which tasks of this project it waits for | Your other projects, and tasks about security alerts |
+
+Choose **Board** to see shared tasks in status columns. Select a card to read its details. Cards cannot be dragged or edited. On narrow screens, statuses stack vertically. Switch back to **Tasks** without losing your filters or sort order.
+
+Use **Group by** to put all matching tasks under their track or milestone, including finished tasks. Tasks without one appear last.
+
+Filter shared tasks by status, priority and milestone together. Choose **Clear filters** to see everything again.
+
+Open a task in the read-only drawer to see its details and history. The drawer lists project, track, milestone and its due date, type, priority, labels and update time. The creation time appears when available in shared history. History shows when public fields changed, including status and priority changes. It omits names and earlier text.
+
+The diagrams beside tasks show what is blocking them or how many checks still need evidence. Open the drawer to follow each line.
+
+Select a task under **Blocked by** to read it even if your filters hide it. **Back** returns to the previous task.
+
+Read through descriptions, evidence and links before you share: whatever is written there is shown as it is. Whoever has the
+link can pass it on, so make one for each person, and you can remove one without the others. A project can have 20.
+Search engines are asked not to list the page.
+
+## Work the way you like
 
 **Settings → How you work** holds what's true for every project: your priorities, your work style ("small PRs, ask before
 touching CI") and an optional persona. Agents get all three from `checkin` and `standup`.

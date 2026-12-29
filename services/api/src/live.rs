@@ -55,7 +55,7 @@ async fn version(State(app): State<App>, ws: Workspace) -> ApiResult<Json<Value>
     Ok(Json(json!({ "version": v })))
 }
 
-fn failed(e: ::live::Error) -> ApiError {
+pub(crate) fn failed(e: ::live::Error) -> ApiError {
     ApiError(Error::Other(format!("live updates: {e}")))
 }
 
@@ -71,7 +71,9 @@ pub async fn announce(State(app): State<App>, req: Request, next: Next) -> Respo
         "/api/push",
         "/api/push/test",
     ]
-    .contains(&path);
+    .contains(&path)
+        // Room for an upload, which shows nowhere until a note or a check uses it.
+        || (path.starts_with("/api/issues/") && path.ends_with("/files"));
     let write = req.method() != Method::GET && path.starts_with("/api/") && !quiet;
     let who = identity(req.extensions()).filter(|_| write);
     let tab = req

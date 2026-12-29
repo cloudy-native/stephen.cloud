@@ -1,4 +1,5 @@
 // @ts-check
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "astro/config";
 import { SITE_URL } from "../site.ts";
 
@@ -16,5 +17,25 @@ export default defineConfig({
   devToolbar: { enabled: false },
   compressHTML: true,
   // assetsInlineLimit 0: the content security policy allows script files, not inline scripts.
-  vite: { build: { assetsInlineLimit: 0 } },
+  vite: {
+    build: { assetsInlineLimit: 0 },
+    server: {
+      fs: {
+        allow: [".", "../video/web"].map((dir) => fileURLToPath(new URL(dir, import.meta.url))),
+      },
+    },
+    plugins: [{
+      name: "docs-media-dev",
+      configureServer(server) {
+        // Astro applies the page slash rule to [file].ts in dev. Keep the
+        // public URLs identical to the static files emitted by the build.
+        server.middlewares.use((req, _res, next) => {
+          if (req.url) {
+            req.url = req.url.replace(/^(\/docs\/images\/[^/?]+\.(?:webp|svg|mp4))(?=\?|$)/, "$1/");
+          }
+          next();
+        });
+      },
+    }],
+  },
 });

@@ -21,6 +21,7 @@ use std::time::Duration;
 use uuid::Uuid;
 
 mod artifacts;
+mod attachments;
 mod builds;
 mod history;
 mod home;
@@ -28,6 +29,7 @@ mod milestones;
 mod places;
 mod projects;
 mod prompts;
+mod related;
 mod resources;
 mod sessions;
 mod tasks;
@@ -54,6 +56,8 @@ struct Call {
     /// The id the client sends as Mcp-Session-Id. It stays the same for the
     /// whole connection.
     connection: Option<Uuid>,
+    /// The chat this call belongs to, from a client that says. It outlives the connection.
+    conversation: Option<Uuid>,
     /// The Stephen session that is live on it: a check-in after a wrap-up opens a new one.
     session: Option<Uuid>,
 }
@@ -61,12 +65,16 @@ struct Call {
 impl Call {
     /// Find the live session. An id that has none is kept, and refused where it is used.
     async fn find_session(&mut self, app: &App) -> db::Result<()> {
-        if let Some(c) = self.connection {
-            self.session = Some(
+        self.session = match (self.conversation, self.connection) {
+            (Some(chat), c) => pivot::conversation_session(&app.db, self.ctx, chat, c).await?,
+            (None, Some(c)) => Some(
                 pivot::live_session(&app.db, self.ctx, c)
                     .await?
                     .unwrap_or(c),
-            );
+            ),
+            (None, None) => None,
+        };
+        if self.session.is_some() {
             // So the history can say which agent did it.
             if let Some(agent) = &mut self.ctx.agent {
                 agent.session = self.session;
@@ -74,6 +82,14 @@ impl Call {
         }
         Ok(())
     }
+}
+
+/// The chat a tool call belongs to. Codex connects again between prompts, and sends in `_meta` its `threadId` and, in
+/// newer versions, `sessionId`: the thread its subagents share. A fork of a chat has ids of its own.
+fn conversation(params: &Value) -> Option<Uuid> {
+    let id = |k: &str| params["_meta"][k].as_str()?.parse::<Uuid>().ok();
+    let thread = id("threadId")?;
+    Some(id("sessionId").unwrap_or(thread))
 }
 
 /// 401, pointing at the OAuth metadata: this is what makes claude.ai and
@@ -206,6 +222,7 @@ async fn authenticate(app: &App, headers: &HeaderMap) -> Result<Call, Response> 
         ctx,
         write,
         connection,
+        conversation: None,
         session: None,
     })
 }
@@ -312,7 +329,7 @@ rules (follow them), how the human likes to work (`human`: fit your pace, update
 it), where the last session stopped (tell the human first), what needs the human, what they answered, \
 and the next ready tasks. Then: `start` a task before \
 working on it (if it warns that another session has it, ask first), `log` what you did and found, `link` PRs and commits, `artifact` for outputs worth \
-finding again. When a step needs the human (a device, an account, a decision), call `needs_you` with \
+finding again, and `attach` screenshots and other files. When a step needs the human (a device, an account, a decision), call `needs_you` with \
 the step, where it happens, and choices for a decision; record a reply given to you with `answer`. Finish with `verify` (evidence for each Done-when check) or `done`. Capture stray \
 ideas with `capture` (kind spark). Tasks and projects come with a `url` that opens them in Stephen: \
 give it when you mention one to the human or in a pull request. End with `wrap_up`. When the human asks what changed or who changed \
@@ -421,6 +438,8 @@ tools! {
     "get" => tasks::{get_tool, get},
     "start" => tasks::{start_tool, start},
     "log" => tasks::{log_tool, log},
+    "attach" => attachments::{attach_tool, attach},
+    "open_file" => attachments::{open_file_tool, open_file},
     "link" => tasks::{link_tool, link},
     "needs_you" => tasks::{needs_you_tool, needs_you},
     "answer" => tasks::{answer_tool, answer},
@@ -428,6 +447,7 @@ tools! {
     "done" => tasks::{done_tool, done},
     "drop" => tasks::{drop_task_tool, drop_task},
     "update" => tasks::{update_tool, update},
+    "fast_follow" => related::{fast_follow_tool, fast_follow},
     "block" => tasks::{block_tool, block},
     "wait_for_build" => builds::{wait_for_build_tool, wait_for_build},
     "plan_day" => home::{plan_day_tool, plan_day},
@@ -455,6 +475,7 @@ tools! {
 const READ_ONLY: &[&str] = &[
     "whats_next",
     "get",
+    "open_file",
     "search",
     "where",
     "standup",
@@ -502,6 +523,7 @@ async fn call_tool(app: &App, call: &mut Call, params: &Value) -> Value {
     }
     let ran = async {
         if !READ_ONLY.contains(&name) {
+            call.conversation = conversation(params);
             call.find_session(app).await?;
         }
         run_tool(app, call, name, &args).await
@@ -560,6 +582,17 @@ mod tests {
         assert_eq!(v["next"][0]["refs"][0]["url"], "https://a.example");
         assert_eq!(v["next"][0]["external"]["url"], "https://jira.example");
         assert_eq!(v["tracks"][0].get("url"), None);
+    }
+
+    #[test]
+    fn a_chat_is_known_by_its_codex_ids() {
+        let (a, b) = (Uuid::from_u128(1), Uuid::from_u128(2));
+        let of = |meta: Value| conversation(&json!({ "name": "log", "_meta": meta }));
+        assert_eq!(of(json!({ "threadId": a })), Some(a));
+        assert_eq!(of(json!({ "threadId": a, "sessionId": b })), Some(b));
+        assert_eq!(of(json!({ "sessionId": b })), None);
+        assert_eq!(of(json!({ "threadId": "main" })), None);
+        assert_eq!(conversation(&json!({ "name": "log" })), None);
     }
 
     #[test]

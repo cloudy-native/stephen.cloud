@@ -33,7 +33,8 @@ Home Screen, you can also pull down at the top of a page or an open task. Both l
   come, each with a suggested move. It also names milestones that need a decision: late, due within 7 days with open work, with
   every task done but still open, or with its release out.
 - **Today** holds a short *Must* and *Stretch* list. Unfinished items carry over: `↻2` means two days late. Press `t` on
-  any task to add it.
+  any task to add it. On a connected workspace, open items show the latest recorded next step and links to tickets
+  that share a fixing PR or follow one another. Select a key to open the other ticket. A fast follow never blocks work.
 - **Coming up** lists the milestone each active project is heading for, and any other due within a month, with how far each
   one is. Press one to see its tasks. A project's card shows its next milestone too.
 - **Needs you** groups the steps only you can do by where they happen: a device, an account, or *Decide*. Click a

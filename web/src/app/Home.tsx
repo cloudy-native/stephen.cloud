@@ -1,7 +1,8 @@
 import { flush, For, Show } from "solid-js";
 import { liveIssues, needsYouByPlace, prName, stuckTasks } from "../data/rules";
 import type { Issue, PlanItem, Review } from "../data/types";
-import { STAGE_LABEL } from "../data/types";
+import { handoffLabel } from "../data/handoffs";
+import { isOpen, STAGE_LABEL } from "../data/types";
 import { ChecksNote, Icon, ProjBadge, relDay, StagePill, StatusPill, ThreadsNote, TypeIcon } from "./bits";
 import { DemoNote, DemoOffer } from "./DemoProjects";
 import { DoneButton } from "./DoneButton";
@@ -244,6 +245,18 @@ function PlanList(props: { title: string; items: PlanItem[] }) {
               <button class="ghost iconbtn small" title="Take off Today" aria-label="Take off Today" onClick={() => planToggle(it().issueId)}>
                 ×
               </button>
+              <Show when={isOpen(it().status) && (it().handoffs?.length || it().next)}>
+                <div class="plan-handoff small">
+                  <For each={it().handoffs ?? []}>
+                    {(h) => (
+                      <button class="link ellipsis" title={h.summary} onClick={() => openIssue(h.id)}>
+                        {handoffLabel(h)}
+                      </button>
+                    )}
+                  </For>
+                  <Show when={it().next}>{(step) => <span class="muted">Next: {step()}</span>}</Show>
+                </div>
+              </Show>
             </li>
           )}
         </For>
