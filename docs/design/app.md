@@ -38,7 +38,7 @@ The first decision happens before anyone signs in. [main.tsx](../../web/src/main
 
 <img src="../images/app-entry.svg" width="600" alt="A shared link loads the reader directly. A signed-in workspace loads a snapshot and Today before opening the requested task.">
 
-### Three ways to start
+### Four ways to start
 
 | Entry | First action | Data source |
 | --- | --- | --- |
