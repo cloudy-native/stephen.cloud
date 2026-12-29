@@ -218,7 +218,7 @@ ul.sessions p { font-size: 13px; }
 /* Files on notes and checks: small pictures, or a name and size. */
 .files { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .files > li, .donewhen .files > li { display: flex; align-items: flex-start; gap: 2px; padding: 0; min-width: 0; max-width: 100%; }
-.file { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 8px; border: 1px solid var(--edge); border-radius: 6px; background: var(--card); color: var(--fg); font-size: 12px; font-weight: 400; }
+.file { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 8px; border: 1px solid var(--edge); border-radius: 6px; background: var(--card); color: var(--fg); font-size: 12px; font-weight: 400; text-decoration: none; }
 .file .small { flex: none; }
 .file.picture { padding: 0; overflow: hidden; }
 .file img { display: block; max-width: min(220px, 100%); height: 120px; object-fit: cover; }

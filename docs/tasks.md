@@ -104,7 +104,10 @@ A note can carry files, and so can a check: a screenshot is often the best evide
   save the note.
 - **As evidence**: press the paperclip beside the check, or paste into its evidence box. The check then counts as having evidence.
 
-Pictures show in place, and open larger when you press them. Other files download. **×** takes a file off, and undo puts it back.
+Pictures show in place, and open larger on a page of their own when you press them. Other files download. **×** takes a file off, and undo puts it back.
+
+Every file has an address you can copy and paste into a note, a pull request or a chat: right-click it and copy the link. It
+doesn't expire, and it asks for your sign-in, so nobody else can open the file with it.
 
 Agents can do both too: [attach a file](agent-tools.md#files) to their work log or as evidence, and open the ones you attached.
 

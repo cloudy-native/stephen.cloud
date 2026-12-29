@@ -113,6 +113,11 @@ async fn a_note_carries_files_and_they_come_off_and_back() {
     let (s, v) = c.call("GET", &format!("/api/files/{id}"), None).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     assert!(v["url"].as_str().unwrap().contains("inline"), "{v}");
+    // What the file's own page shows.
+    assert_eq!(
+        (&v["name"], &v["issueId"]),
+        (&json!("shot 1.png"), &json!(task))
+    );
 
     let file = format!("/api/files/{id}");
     for (to, shown) in [(json!(null), 0), (note["id"].clone(), 1)] {
@@ -196,6 +201,10 @@ async fn a_free_workspace_has_100_mb_and_10_a_file() {
     assert_eq!(s, StatusCode::FORBIDDEN, "on any plan: {e}");
     assert_eq!(
         upload(&c, &task, "empty.png", 0).await.0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        upload(&c, &task, "a/..", 5).await.0,
         StatusCode::BAD_REQUEST
     );
 
@@ -368,6 +377,11 @@ async fn an_agent_attaches_and_opens_files() {
     let (err, v) = tool(&c.app, ro, &sid, "open_file", json!({ "file": ids[0] })).await;
     assert!(!err, "{v}");
     assert_eq!(v["name"], "shot.png");
+    let page = v["page"].as_str().unwrap();
+    assert!(
+        page.ends_with(&format!("/files/{}/shot.png", ids[0].as_str().unwrap())),
+        "{page}"
+    );
     assert!(
         v["url"].as_str().unwrap().contains("X-Amz-Signature"),
         "{v}"

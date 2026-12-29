@@ -1,0 +1,9 @@
+/* A file on a page of its own. */
+.filepage { width: 100%; display: grid; justify-items: center; gap: 16px; }
+.filepage header { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; max-width: 100%; }
+.filepage header a { display: flex; }
+.filepage h1 { margin: 0; font-size: 16px; overflow-wrap: anywhere; min-width: 0; }
+.filepage p { margin: 0; }
+.filepage .size { color: var(--muted); font-size: 14px; }
+.filepage a { color: light-dark(var(--accent), #91a7ff); }
+.filepage img { max-width: 100%; height: auto; }

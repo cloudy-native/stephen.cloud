@@ -38,12 +38,13 @@ The first decision happens before anyone signs in. [main.tsx](../../web/src/main
 
 <img src="../images/app-entry.svg" width="600" alt="A shared link loads the reader directly. A signed-in workspace loads a snapshot and Today before opening the requested task.">
 
-### Three ways to start
+### Four ways to start
 
 | Entry | First action | Data source |
 | --- | --- | --- |
 | A share link | Import `Shared` and read the link fragment | The shared project API |
 | A local demo | Import `Workspace` without loading sign-in code | IndexedDB in this browser |
+| A file’s own address | Check the account, then load only that file | The file API |
 | A deployed workspace | Read runtime configuration and check the account | The repository selected at startup |
 
 [boot.tsx](../../web/src/boot.tsx) reads `/config.json` on a deployed site. It configures Cognito and, when the data source is `api`, supplies a function that retrieves an ID token for requests. [App.tsx](../../web/src/App.tsx) checks the current user and listens for sign-in and sign-out. The workspace code loads on demand. A request for agent authorization has its own screen.
@@ -417,6 +418,8 @@ return file;
 ```
 
 A read address lasts 15 minutes. The client caches its promise for 13 minutes, leaving a margin before expiry. Two components asking for the same file can share the pending request. A rejection evicts that promise so a later attempt can succeed.
+
+That address is temporary and works for anyone who has it, so the app never puts it in the address bar. A picture opens at `/files/<id>/<name>`, a small page of its own. It asks for a sign-in and looks the file up in your workspace on each visit, so [the link you copy](attachments.md#a-files-address) lasts and lets nobody else in.
 
 ## Markdown
 

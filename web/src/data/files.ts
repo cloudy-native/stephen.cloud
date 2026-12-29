@@ -6,6 +6,12 @@ import type { Attachment } from "./types";
 /** What browsers show in place, and the server lets them (services/api/src/attachments.rs). Anything else downloads. */
 export const isPicture = (f: Pick<Attachment, "type">) => /^image\/(png|jpeg|gif|webp|avif)$/.test(f.type);
 
+/** A file's own address in the app, which never runs out. The name is there to be read; the id finds it. */
+export const fileHref = (f: Pick<Attachment, "id" | "name">) => `/files/${f.id}/${encodeURIComponent(f.name)}`;
+
+/** The id in such an address, or null for any other. */
+export const fileAt = (path: string): string | null => /^\/files\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\/|$)/i.exec(path)?.[1] ?? null;
+
 /** "12 KB", "3.4 MB". */
 export function fileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;

@@ -29,6 +29,25 @@ sequenceDiagram
   asks, so a check that gets a file and has no words gets the file's name.
 - **A note that is only files** says "Attached" and their names, so history and agents can read it too.
 
+## A file's address
+
+`/files/<id>/<name>` is a page of the app (`FilePage.tsx`). It is what a picture opens, what *Copy link* copies, and what agents get
+as `page`. The id finds the file; the name is there for people, and the page puts the right one back.
+
+The page signs in like the rest of the app, asks `GET /api/files/{id}`, and shows the picture from the signed address, or a button that
+downloads anything else. So the address bar never has a signature, a bucket name or an end date, and every opening checks the
+workspace again. CloudFront serves the app for all of `/files/`, since a name with a dot would otherwise be looked up as one of the site's own files.
+
+Why not the alternatives:
+
+- **A redirect from the API** ends on the signed address, in full view. The browser also has no sign-in to send with a plain link:
+  the app keeps its token in the page, not in a cookie.
+- **Bytes through the API** would meet Lambda's 6 MB limit and be paid for twice.
+- **CloudFront with signed cookies** in front of the bucket gives clean addresses for the bytes too, but needs a key pair to look after, a second
+  host so files stay off the app's own, and cookies that say which workspace.
+
+The signed address is still what the picture itself loads from, so *Copy image address* gives that one.
+
 ## Who can read one
 
 - The API looks the file up in the caller's workspace, under row-level security, before it signs anything. The key in the bucket

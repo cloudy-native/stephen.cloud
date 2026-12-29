@@ -57,7 +57,8 @@ export interface PushApi {
 export interface FilesApi {
   /** Make room for a file, refused past the plan's limits. It shows once a note or a check uses it. */
   create(issueId: string, file: { name: string; type: string; size: number }): Promise<{ file: Attachment; upload: { url: string; headers: Record<string, string> } }>;
-  url(id: string): Promise<{ url: string }>;
+  /** The file, with a signed address to read it at for the next minutes. */
+  url(id: string): Promise<Attachment & { url: string }>;
   /** Off its note (null), or back on it. */
   move(id: string, commentId: string | null): Promise<Attachment>;
 }

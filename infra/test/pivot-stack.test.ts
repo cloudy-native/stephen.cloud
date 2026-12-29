@@ -7,6 +7,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { CertStack } from "../lib/cert-stack";
 import { appConfig, appDomain, dbSize, mailFrom, passkeyDomain, plan, region, reserveApi, signUps, stackName, type DbNames, type DbSize, type Plan, type SignUps } from "../lib/config";
+import { SPA_REWRITE } from "../lib/constructs/web";
 import { PivotStack } from "../lib/pivot-stack";
 
 function fakeDir(file: string): string {
@@ -269,6 +270,13 @@ describe("PivotStack", () => {
     t.hasResourceProperties("AWS::Lambda::EventSourceMapping", {
       FunctionResponseTypes: ["ReportBatchItemFailures"],
     });
+  });
+
+  it("serves the app for its own addresses, and files of the site as they are", () => {
+    const rewrite = new Function(`${SPA_REWRITE}; return handler;`)() as (e: { request: { uri: string } }) => { uri: string };
+    const to = (uri: string) => rewrite({ request: { uri } }).uri;
+    assert.deepEqual(["/", "/t/PIVO-1", "/files/0485a2f4/Shot%201.png"].map(to), ["/index.html", "/index.html", "/index.html"]);
+    assert.deepEqual(["/assets/a.js", "/config.json"].map(to), ["/assets/a.js", "/config.json"]);
   });
 
   it("serves the SPA privately via CloudFront and proxies /api/*", () => {

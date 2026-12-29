@@ -126,7 +126,7 @@ export function createHttpRepository(opts: HttpOptions): Repository {
     updateProfile: (patch) => call<User>("PATCH", "/me", patch),
     files: {
       create: (issueId, file) => call("POST", `/issues/${issueId}/files`, file),
-      url: (id) => call<{ url: string }>("GET", `/files/${id}`),
+      url: (id) => call<Attachment & { url: string }>("GET", `/files/${id}`),
       move: (id, commentId) => call<Attachment>("PATCH", `/files/${id}`, { commentId }),
     },
     account: {

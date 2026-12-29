@@ -73,8 +73,8 @@ impl Files {
     }
 }
 
-/// RFC 5987, for a file name in a header.
-fn percent(s: &str) -> String {
+/// RFC 5987, for a file name in a header. Also fine in an address.
+pub fn percent(s: &str) -> String {
     s.bytes()
         .map(|b| match b {
             b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'.' | b'_' => (b as char).to_string(),
@@ -131,8 +131,7 @@ async fn open(
     Caller(ctx): Caller,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<Value>> {
-    let file = opened(&app, ctx, id).await?;
-    Ok(Json(json!({ "url": file["url"] })))
+    Ok(Json(opened(&app, ctx, id).await?))
 }
 
 #[derive(Deserialize)]

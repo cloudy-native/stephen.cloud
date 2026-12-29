@@ -495,12 +495,22 @@ fn tool_error(message: &str) -> Value {
 }
 
 /// Give every task and project in a result the address that opens it in the
-/// app, so an agent can hand it to the human.
+/// app, so an agent can hand it to the human. A file's is its `page`: `url` is the signed one to download from.
 fn add_urls(app_url: &str, v: &mut Value) {
     match v {
         Value::Array(xs) => xs.iter_mut().for_each(|x| add_urls(app_url, x)),
         Value::Object(m) => {
             m.values_mut().for_each(|x| add_urls(app_url, x));
+            if let (true, Some(id), Some(name)) = (
+                m.contains_key("commentId") && m.contains_key("size"),
+                m.get("id").and_then(Value::as_str),
+                m.get("name").and_then(Value::as_str),
+            ) {
+                let name = crate::attachments::percent(name);
+                let page = format!("{app_url}/files/{id}/{name}");
+                m.insert("page".into(), json!(page));
+                return;
+            }
             let screen = match (m.contains_key("summary"), m.contains_key("name")) {
                 (true, _) => "t",
                 (false, true) => "p",
@@ -575,6 +585,7 @@ mod tests {
             "next": [{ "key": "TIDE-1", "summary": "x", "refs": [{ "url": "https://a.example", "title": "" }],
                 "external": { "key": "DIN-1", "url": "https://jira.example" } }],
             "tracks": [{ "id": "1", "name": "Sound" }],
+            "files": [{ "id": "f1", "commentId": null, "name": "shot 1.png", "size": 5, "url": "https://s3.example/signed" }],
         });
         add_urls("https://p.example", &mut v);
         assert_eq!(v["project"]["url"], "https://p.example/p/TIDE");
@@ -582,6 +593,11 @@ mod tests {
         assert_eq!(v["next"][0]["refs"][0]["url"], "https://a.example");
         assert_eq!(v["next"][0]["external"]["url"], "https://jira.example");
         assert_eq!(v["tracks"][0].get("url"), None);
+        assert_eq!(
+            v["files"][0]["page"],
+            "https://p.example/files/f1/shot%201.png"
+        );
+        assert_eq!(v["files"][0]["url"], "https://s3.example/signed");
     }
 
     #[test]
