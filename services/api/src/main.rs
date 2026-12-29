@@ -70,6 +70,7 @@ const MAX_BODY: usize = 512 * 1024;
 
 fn router(app: App) -> Router {
     Router::new()
+        .route("/info", get(info))
         .route("/api/health", get(health))
         .route("/api/snapshot", get(snapshot))
         .route("/api/issues", post(create_issue))
@@ -211,6 +212,16 @@ async fn health() -> Json<Value> {
         "status": "ok",
         "version": VERSION,
     }))
+}
+
+/// What is deployed, for anyone who asks. The commit and its date come from the deploy (infra/lib/build.ts).
+async fn info() -> Json<Value> {
+    let set = |name| std::env::var(name).ok();
+    Json(about(set("PIVOT_COMMIT_DATE"), set("PIVOT_COMMIT")))
+}
+
+fn about(date: Option<String>, commit: Option<String>) -> Value {
+    json!({ "version": VERSION, "date": date, "commit": commit })
 }
 
 async fn snapshot(

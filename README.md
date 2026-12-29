@@ -108,7 +108,7 @@ How many people each size carries is in [the load test](docs/load-test.md), and 
 
 ### Update
 
-[CHANGELOG.md](CHANGELOG.md) says what is new in each version, also on [the website](https://stephen.cloud/releases/). `GET /api/health` and the bottom of Settings show the version you run.
+[CHANGELOG.md](CHANGELOG.md) says what is new in each version, also on [the website](https://stephen.cloud/releases/). The bottom of Settings shows the version you run, and `/info` on your app's address shows it with its commit and the commit's date, without a sign-in.
 
 ```bash
 git pull
@@ -200,7 +200,7 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 ## What the stack holds
 
 - CloudFront + private S3 (OAC) for the SPA; `/api/*` proxied to the HTTP API (same origin, no CORS)
-- API Gateway HTTP API, throttled, to the API Lambda (arm64, `provided.al2023`). `GET /api/health` is public; `/mcp`, `/oauth/*`, `/.well-known/*` and `/hooks/*` (GitHub's signed webhooks) are checked by the Lambda; the rest of `/api` needs a Cognito ID token (JWT authorizer)
+- API Gateway HTTP API, throttled, to the API Lambda (arm64, `provided.al2023`). `GET /info` and `GET /api/health` are public; `/mcp`, `/oauth/*`, `/.well-known/*` and `/hooks/*` (GitHub's signed webhooks) are checked by the Lambda; the rest of `/api` needs a Cognito ID token (JWT authorizer)
 - Files on tasks: a private, versioned S3 bucket that browsers send to and read from directly, at addresses the API signs. Deleted files stay 30 days as old versions. The nightly export doesn't hold them
 - Aurora Serverless v2 PostgreSQL 17 (pgvector), 0 ACU minimum, up to 4 ACUs with auto-pause after 30 min (less with [a smaller size](#choose-the-database-size)), Data API only: Lambdas stay out of the VPC (isolated subnets, no NAT). First request after a pause gets a 503 for ~15 s; the SPA shows "Waking Stephen" and retries, and `/mcp` and token requests wait it out
 - Row-level security: request traffic runs as role `pivot_app` with `app.ws` set per transaction. An account's first API call creates its workspace, empty until the person adds a project or asks for the demo ones

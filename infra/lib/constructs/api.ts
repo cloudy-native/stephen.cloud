@@ -18,7 +18,7 @@ export interface ApiProps {
 
 /**
  * One HTTP API to one Rust Lambda (modular monolith); routing happens in the
- * app. `GET /api/health` is public and `GET /api/shared/*` takes a share link's
+ * app. `GET /info` and `GET /api/health` are public and `GET /api/shared/*` takes a share link's
  * token; everything else under `/api` needs a Cognito ID token (see
  * `protect`, called once the user pool exists).
  */
@@ -53,11 +53,9 @@ export class Api extends Construct {
       description: `${cfg.product} API (${cfg.name})`,
       // No CORS: the SPA calls the API same-origin, through CloudFront or the dev server's proxy.
     });
-    this.httpApi.addRoutes({
-      path: "/api/health",
-      methods: [HttpMethod.GET],
-      integration: this.integration,
-    });
+    for (const path of ["/info", "/api/health"]) {
+      this.httpApi.addRoutes({ path, methods: [HttpMethod.GET], integration: this.integration });
+    }
     // MCP (Streamable HTTP) for agents: no JWT authorizer here, because agents
     // send a Pivot token, personal or from OAuth sign-in, that the Lambda checks itself.
     this.httpApi.addRoutes({

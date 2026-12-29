@@ -2,6 +2,7 @@
 import { App } from "aws-cdk-lib";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { readBuild } from "../lib/build";
 import { CertStack } from "../lib/cert-stack";
 import { appConfig, appDomain, dbNames, dbSize, passkeyDomain, plan, region, signUps, stackName } from "../lib/config";
 import { PivotStack } from "../lib/pivot-stack";
@@ -40,6 +41,7 @@ if (domainName) {
 new PivotStack(app, name, {
   env,
   cfg,
+  build: readBuild(root),
   apiCodeDir: lambdaDir("api"),
   workerCodeDir: lambdaDir("worker"),
   opsCodeDir: lambdaDir("ops"),

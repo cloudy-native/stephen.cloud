@@ -1,6 +1,6 @@
 # Versions and releases
 
-`VERSION` holds the current version. The API reports it (`/api/health` and MCP's `serverInfo`) and the app shows it in
+`VERSION` holds the current version. The API reports it (`/info`, `/api/health` and MCP's `serverInfo`) and the app shows it in
 Settings; the versions in `Cargo.toml` and the `package.json` files mean nothing. `CHANGELOG.md` holds the notes, and the
 website turns it into `/releases/`.
 
@@ -15,6 +15,19 @@ Every day at 16:00 UTC a GitHub workflow (`release.yml`) runs `scripts/release.t
 4. It starts the workflow that deploys the website, from the new tag.
 
 The app isn't deployed by a release. It changes when its owner next runs `bun run deploy`.
+
+## What is deployed
+
+`GET /info` on the app's address answers anyone, without a sign-in and without waking the database:
+
+```json
+{ "version": "1.10.0", "date": "2026-12-29T14:24:49Z", "commit": "<full hash>" }
+```
+
+The version is built into the API. The commit and its date are read from git at the deploy (`infra/lib/build.ts`) and given to the API
+Lambda. `date` is when the commit was made, not when it was deployed. `-dirty` after the hash means the checkout had changes that
+weren't committed. Both are null for a stack deployed from a copy without git. A version has many commits on `main` after it, so
+compare the hash to see whether a pull request is in: `git merge-base --is-ancestor <merge commit> <hash>`.
 
 ## The website's workflow
 
