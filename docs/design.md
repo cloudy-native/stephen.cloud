@@ -72,6 +72,9 @@ Choices everything else depends on:
 - **Idle costs nothing much.** Aurora pauses after 30 minutes without a query (5 or 15 with a smaller
   [size](#database-size)) and takes about 15 seconds to wake. So an open tab may never query it on a
   timer. The scheduled jobs are the nightly export and, at the same time, the sweep of [unused files](design/attachments.md#removing).
+- **CloudFront answers near the caller.** The app and the website use price class 200, which has edges in Asia, the Middle
+  East and Africa as well as North America and Europe. Calls to the API are never cached, so each one goes to the edge and
+  then to the stack's region. With class 100, a call from Bangkok to a stack in Bangkok went by way of Marseille or Milan.
 - **One API program.** The app's REST routes and the MCP tools are in the same Rust Lambda and use the same data layer
   (`services/db`), so a rule is written once.
 - **The command line has no API of its own.** `cli/stephen.mjs` is one file without dependencies that calls the MCP tools, so every

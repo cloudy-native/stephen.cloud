@@ -115,7 +115,8 @@ export class StaticSite extends Construct {
     this.distribution = new Distribution(this, "Cdn", {
       comment: `Stephen website (${domain.name})`,
       defaultRootObject: "index.html",
-      priceClass: PriceClass.PRICE_CLASS_100,
+      // 100 has no edges in Asia: calls from Bangkok went by way of Europe.
+      priceClass: PriceClass.PRICE_CLASS_200,
       httpVersion: HttpVersion.HTTP2_AND_3,
       domainNames: [domain.name, domain.oldName],
       certificate: domain.certificate,

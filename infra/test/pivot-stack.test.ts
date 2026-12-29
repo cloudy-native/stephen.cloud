@@ -284,7 +284,7 @@ describe("PivotStack", () => {
     });
     t.hasResourceProperties("AWS::CloudFront::Distribution", {
       DistributionConfig: Match.objectLike({
-        PriceClass: "PriceClass_100",
+        PriceClass: "PriceClass_200",
         CacheBehaviors: [
           Match.objectLike({ PathPattern: "/api/*" }),
           Match.objectLike({ PathPattern: "/info" }),
