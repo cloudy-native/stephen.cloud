@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { CertStack } from "../lib/cert-stack";
-import { appConfig, appDomain, dbSize, plan, region, reserveApi, signUps, stackName, type DbNames, type DbSize, type Plan, type SignUps } from "../lib/config";
+import { appConfig, appDomain, dbSize, passkeyDomain, plan, region, reserveApi, signUps, stackName, type DbNames, type DbSize, type Plan, type SignUps } from "../lib/config";
 import { PivotStack } from "../lib/pivot-stack";
 
 function fakeDir(file: string): string {
@@ -23,6 +23,7 @@ function synth(
   names?: DbNames,
   p?: Plan,
   s?: SignUps,
+  passkeyDomain?: string,
 ): Template {
   const app = new App();
   const stack = new PivotStack(app, name, {
@@ -35,6 +36,7 @@ function synth(
     liveCodeDir: fakeDir("bootstrap"),
     siteDir: fakeDir("index.html"),
     domainName,
+    passkeyDomain,
   });
   return Template.fromStack(stack);
 }
@@ -392,6 +394,20 @@ describe("PivotStack", () => {
       Description: "Pivot API (pivot)",
       Environment: { Variables: Match.objectLike({ PIVOT_URL: "https://pivot.example.com" }) },
     });
+  });
+
+  it("can give passkeys to a parent of its address, and changes nothing else", () => {
+    const template = (passkeys?: string) => synth("Stephen", "us-east-1", "app.example.com", undefined, undefined, "free", undefined, passkeys);
+    template("example.com").hasResourceProperties("AWS::Cognito::UserPool", { WebAuthnRelyingPartyID: "example.com" });
+    template().hasResourceProperties("AWS::Cognito::UserPool", { WebAuthnRelyingPartyID: "app.example.com" });
+    const read = (domain: string, app: string | undefined = "app.example.com") => passkeyDomain(app, { STEPHEN_PASSKEY_DOMAIN: domain });
+    assert.equal(read(" Example.com "), "example.com");
+    assert.equal(read("app.example.com"), "app.example.com");
+    assert.equal(read("none"), undefined);
+    assert.equal(passkeyDomain(undefined, {}), undefined);
+    // Not a parent, only alike, or a whole top-level domain: no browser would make a passkey.
+    for (const bad of ["other.com", "ample.com", "x.app.example.com", "com"]) assert.throws(() => read(bad), /STEPHEN_PASSKEY_DOMAIN/);
+    assert.throws(() => passkeyDomain(undefined, { STEPHEN_PASSKEY_DOMAIN: "example.com" }), /not set/);
   });
 
   it("makes the certificate in its own stack, validated in the given zone", () => {

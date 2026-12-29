@@ -12,8 +12,10 @@ import { AppConfig } from "../config";
 
 export interface AuthProps {
   cfg: AppConfig;
-  /** Host the SPA is served from (own domain, else CloudFront's): the passkey relying party. Changing it strands existing passkeys. */
+  /** Host the SPA is served from (own domain, else CloudFront's). */
   webDomain: string;
+  /** The passkey relying party: `webDomain` unless a parent of it is given. Changing it strands existing passkeys. */
+  passkeyDomain?: string;
 }
 
 /**
@@ -54,7 +56,7 @@ export class Auth extends Construct {
       mfa: Mfa.OPTIONAL,
       mfaSecondFactor: { otp: true, sms: false },
       signInPolicy: { allowedFirstAuthFactors: { password: true, passkey: true } },
-      passkeyRelyingPartyId: props.webDomain,
+      passkeyRelyingPartyId: props.passkeyDomain ?? props.webDomain,
       passkeyUserVerification: PasskeyUserVerification.REQUIRED,
       deletionProtection: true,
       removalPolicy: RemovalPolicy.RETAIN,

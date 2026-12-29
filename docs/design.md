@@ -60,7 +60,7 @@ would break something:
   the tests' `PIVOT_TEST_PG`. Nobody sets these by hand, except the last.
 - **Tokens** still start with `pvt_`. The command line also reads its settings under their old names, `PIVOT_URL` and so on.
 
-The deploy settings in `infra/.env` are `STEPHEN_REGION`, `STEPHEN_DOMAIN` and so on. All but `STEPHEN_ACCOUNT` have an
+The deploy settings in `infra/.env` are `STEPHEN_REGION`, `STEPHEN_DOMAIN` and so on. All but `STEPHEN_ACCOUNT` and `STEPHEN_PASSKEY_DOMAIN` have an
 older name. Those old names, `PIVOT_REGION` and so on, still work: `infra/scripts/env.sh` turns them into the new ones for
 the scripts and prints a reminder, and `setting` in `infra/lib/config.ts` falls back to them. The environment wins over the
 file whichever name each uses, then the new name wins over the old, so `STEPHEN_STACK=Stephen-test` can't be overruled by an
@@ -78,7 +78,7 @@ Choices everything else depends on:
 - **No AI inside.** Agents connect to Stephen. It calls no model.
 - **Lambdas stay out of the VPC.** They reach Aurora only through the RDS Data API.
 - **A deploy checks where it is going.** `app.sh` stops in an AWS account other than `STEPHEN_ACCOUNT`, and asks you to type the
-  stack's name before it changes the live address (which breaks passkeys) or the live [plan](design/hosted.md).
+  stack's name before it changes the live address or passkey domain (which breaks passkeys) or the live [plan](design/hosted.md).
 - **Migrations go first.** A deploy migrates the database before it updates the API and importer Lambdas, so a migration must
   also suit the code that is still running.
 
