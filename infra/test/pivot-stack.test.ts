@@ -218,10 +218,9 @@ describe("PivotStack", () => {
 
   it("fronts the API with a throttled HTTP API: public health, JWT everywhere else", () => {
     t.resourcePropertiesCountIs("AWS::ApiGatewayV2::Api", { ProtocolType: "HTTP" }, 1);
-    t.hasResourceProperties("AWS::ApiGatewayV2::Route", {
-      RouteKey: "GET /api/health",
-      AuthorizationType: "NONE",
-    });
+    for (const path of ["/api/health", "/info"]) {
+      t.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: `GET ${path}`, AuthorizationType: "NONE" });
+    }
     for (const m of ["GET", "POST", "PUT", "PATCH", "DELETE"]) {
       t.hasResourceProperties("AWS::ApiGatewayV2::Route", {
         RouteKey: `${m} /api/{proxy+}`,
@@ -288,6 +287,7 @@ describe("PivotStack", () => {
         PriceClass: "PriceClass_100",
         CacheBehaviors: [
           Match.objectLike({ PathPattern: "/api/*" }),
+          Match.objectLike({ PathPattern: "/info" }),
           Match.objectLike({ PathPattern: "/mcp" }),
           Match.objectLike({ PathPattern: "/.well-known/*" }),
           Match.objectLike({ PathPattern: "/oauth/register" }),

@@ -151,6 +151,26 @@ async fn health_is_public_and_unknown_is_404() {
 }
 
 #[tokio::test]
+async fn info_says_what_is_deployed_to_anyone() {
+    let c = Client {
+        app: app("postgres://unused"),
+        who: None,
+    };
+    let (s, b) = c.call("GET", "/info", None).await;
+    assert_eq!(s, StatusCode::OK);
+    // Built outside a deploy, so nothing says which commit.
+    assert_eq!(
+        b,
+        json!({ "version": VERSION, "date": null, "commit": null })
+    );
+    let b = about(Some("2026-12-29T14:24:49Z".into()), Some("abc".into()));
+    assert_eq!(
+        (&b["date"], &b["commit"]),
+        (&json!("2026-12-29T14:24:49Z"), &json!("abc"))
+    );
+}
+
+#[tokio::test]
 async fn data_routes_need_claims() {
     let c = Client {
         app: app("postgres://unused"),

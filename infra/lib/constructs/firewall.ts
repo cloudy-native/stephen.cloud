@@ -78,7 +78,7 @@ export class Firewall extends Construct {
     const web = this.acl("Web", "CLOUDFRONT", cfg, [
       ["oauth", LIMITS.oauth, others(any(path("/oauth/register", "EXACTLY"), path("/oauth/token", "EXACTLY")))],
       ["mcp", LIMITS.mcp, others(path("/mcp", "EXACTLY"))],
-      ["api", LIMITS.api, others(any(...["/api/", "/.well-known/", "/hooks/"].map((p) => path(p, "STARTS_WITH"))))],
+      ["api", LIMITS.api, others(any(path("/info", "EXACTLY"), ...["/api/", "/.well-known/", "/hooks/"].map((p) => path(p, "STARTS_WITH"))))],
       ["claude", LIMITS.claude, fromClaude],
     ]);
     props.distribution.attachWebAclId(web.attrArn);

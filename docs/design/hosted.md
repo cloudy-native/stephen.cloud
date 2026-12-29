@@ -97,7 +97,7 @@ A `free` stack has two AWS WAF web ACLs (`infra/lib/constructs/firewall.ts`), wh
 | --- | --- | --- | --- |
 | CloudFront | `oauth` | `/oauth/register` and `/oauth/token` | 100 |
 | CloudFront | `mcp` | `/mcp` | 2,000 |
-| CloudFront | `api` | `/api/*`, `/.well-known/*` and `/hooks/*` | 2,000 |
+| CloudFront | `api` | `/api/*`, `/info`, `/.well-known/*` and `/hooks/*` | 2,000 |
 | CloudFront | `claude` | Everything from [Anthropic's addresses](https://platform.claude.com/docs/en/api/ip-addresses), which every claude.ai user shares. The three rules above leave them out | 10,000 |
 | Cognito | `codes` | Sign-up, sending a code again and a forgotten password: each sends an email | 20 |
 | Cognito | `cognito` | Every call | 300 |

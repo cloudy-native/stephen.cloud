@@ -3,6 +3,7 @@ import { Certificate } from "aws-cdk-lib/aws-certificatemanager";
 import { AaaaRecord, ARecord, HostedZone, RecordTarget } from "aws-cdk-lib/aws-route53";
 import { CloudFrontTarget } from "aws-cdk-lib/aws-route53-targets";
 import { Construct } from "constructs";
+import { Build } from "./build";
 import { AppConfig } from "./config";
 import { Api } from "./constructs/api";
 import { Attachments } from "./constructs/attachments";
@@ -18,6 +19,8 @@ import { Worker } from "./constructs/worker";
 
 export interface PivotStackProps extends StackProps {
   cfg: AppConfig;
+  /** The commit this is built from, for `/info`. */
+  build?: Build;
   apiCodeDir: string;
   workerCodeDir: string;
   opsCodeDir: string;
@@ -70,6 +73,10 @@ export class PivotStack extends Stack {
     this.db = new Database(this, "Db", { cfg, opsCodeDir: props.opsCodeDir });
     this.backups = new Backups(this, "Backups", { cfg, db: this.db });
     this.api = new Api(this, "Api", { cfg, codeDir: props.apiCodeDir, bus: this.events.bus, db: this.db });
+    if (props.build) {
+      this.api.handler.addEnvironment("PIVOT_COMMIT", props.build.commit);
+      this.api.handler.addEnvironment("PIVOT_COMMIT_DATE", props.build.date);
+    }
     this.attachments = new Attachments(this, "Attachments", { cfg, db: this.db, api: this.api.handler });
     this.importer = new Importer(this, "Importer", { cfg, codeDir: props.importerCodeDir, db: this.db });
     for (const [k, v] of Object.entries(this.importer.env())) this.api.handler.addEnvironment(k, v);
