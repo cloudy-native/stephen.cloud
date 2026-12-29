@@ -29,6 +29,8 @@ export interface PivotStackProps extends StackProps {
    * answers on its CloudFront address. Its zone must be on Route 53.
    */
   domainName?: string;
+  /** The domain passkeys belong to: `domainName` or a parent of it. Without it, the address the app answers on. */
+  passkeyDomain?: string;
 }
 
 /**
@@ -121,6 +123,7 @@ export class PivotStack extends Stack {
     this.auth = new Auth(this, "Auth", {
       cfg,
       webDomain: this.web.host,
+      passkeyDomain: props.passkeyDomain,
     });
     if (cfg.plan === "free") {
       new Firewall(this, "Firewall", { cfg, distribution: this.web.distribution, userPool: this.auth.userPool });

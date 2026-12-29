@@ -44,6 +44,11 @@ there, so an invited person can also take over a [released](../../README.md#comm
 Closing changes nothing for accounts that exist, workspaces included. An account that signed up while it was open and hasn't
 entered its code yet can still do so.
 
+## Passkeys
+
+A passkey belongs to a domain (the relying party), and browsers offer it only there and at addresses below it. That is the app's
+own address, so changing the address strands them. [The hosted app](hosted.md#settings) uses the parent, `stephen.cloud`, instead.
+
 ## Workspaces
 
 Every account gets its own workspace on its first call. It starts empty. Home offers the demo projects, which

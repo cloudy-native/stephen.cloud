@@ -98,6 +98,19 @@ export function appDomain(env: Env = process.env): string | undefined {
   return domain;
 }
 
+/**
+ * The domain passkeys belong to, from STEPHEN_PASSKEY_DOMAIN: the app's address or a parent of it, so that one passkey can
+ * serve every address under that parent. Unset, empty or "none": the app's address alone.
+ */
+export function passkeyDomain(app: string | undefined, env: Env = process.env): string | undefined {
+  const domain = setting(env, "PASSKEY_DOMAIN")?.toLowerCase();
+  if (!domain || domain === "none") return undefined;
+  if (!domain.includes(".") || !app || (app !== domain && !app.endsWith(`.${domain}`))) {
+    throw new Error(`STEPHEN_PASSKEY_DOMAIN must be STEPHEN_DOMAIN (${app ?? "not set"}) or a parent of it, not "${domain}"`);
+  }
+  return domain;
+}
+
 /** The database's size: STEPHEN_DB_SIZE, or "large". */
 export function dbSize(env: Env = process.env): DbSize {
   const size = setting(env, "DB_SIZE")?.toLowerCase() || "large";
