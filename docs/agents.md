@@ -27,7 +27,8 @@ what they did, hand you the steps only you can do, and finish work with evidence
   `Mcp-Session-Id` response header. Clients that follow the spec (all the ones below) send it back on every later
   request, which ties work-log entries, links and artifacts to that session. `wrap_up` (or `DELETE /mcp` with the
   header) ends it. The next `checkin` starts a new session, even though the client keeps sending the same id. If you script the server by hand, you must copy that header yourself (see the
-  [curl example](agent-tools.md#try-it-with-curl)).
+  [curl example](agent-tools.md#try-it-with-curl)). Codex may connect again between prompts; Stephen knows it by the chat
+  it names in each call, so one Codex chat stays one session.
 - **Sign-in (OAuth)**: apps that can open a browser, such as claude.ai, don't need a token. They send you to your Stephen
   to sign in and choose **Read and write** or **Read only** ([below](#claudeai-web-mobile-claude-desktop)). The
   connection reaches the workspace of the account you sign in with and no other, is listed in the same place as tokens,

@@ -31,6 +31,8 @@ export interface HttpOptions {
   token: () => Promise<string>;
   /** Called with true while Aurora resumes from auto-pause, false after. */
   onWaking?: (waking: boolean) => void;
+  /** The account was deleted, from another tab or device. */
+  onGone?: () => void;
 }
 
 /** This tab, so it can tell its own changes from others' in live updates. */
@@ -73,6 +75,7 @@ export function createApiCaller(opts: HttpOptions): ApiCall {
         }
         if (res.status === 204) return undefined as T;
         const json = await res.json().catch(() => ({}));
+        if (res.status === 410 && json.error === "account_deleted") opts.onGone?.();
         if (!res.ok) throw Object.assign(new Error(json.message ?? json.error ?? `HTTP ${res.status}`), { status: res.status });
         return json as T;
       }
@@ -125,6 +128,9 @@ export function createHttpRepository(opts: HttpOptions): Repository {
       create: (issueId, file) => call("POST", `/issues/${issueId}/files`, file),
       url: (id) => call<{ url: string }>("GET", `/files/${id}`),
       move: (id, commentId) => call<Attachment>("PATCH", `/files/${id}`, { commentId }),
+    },
+    account: {
+      delete: (confirm) => call<void>("DELETE", "/account", { confirm }),
     },
     tokens: {
       list: () => call<Token[]>("GET", "/tokens"),

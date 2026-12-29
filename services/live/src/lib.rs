@@ -12,6 +12,7 @@
 //! | `w#<workspace>` | `c#<connection>` | an open connection |
 //! | `w#<workspace>` | `v` | the version: a count of changes |
 //! | `u#<sub>` | `w` | an account's workspace, for reconnects |
+//! | `u#<sub>` | `x` | that the account was deleted, until its sign-in has run out |
 //! | `s#<token hash>` | `s` | what a share link opens, for viewers' tabs |
 //! | `s#<link>` | `x` | that the link was removed, which outlives the row above |
 //! | `w#<workspace>` | `s#<until>#<link>#<connection>` | a viewer's open connection |
@@ -42,6 +43,8 @@ const TICKET_S: u64 = 60;
 /// API Gateway closes a connection after 2 hours.
 const CONNECTION_S: u64 = 2 * 3600 + 600;
 const ACCOUNT_S: u64 = 7 * 24 * 3600;
+/// An ID token works for an hour after its account is gone.
+const CLOSED_S: u64 = 2 * 3600;
 /// Viewers who hear of changes at once, per workspace. More can look, and catch up when they try to connect again.
 const VIEWERS: usize = 100;
 /// Announcing a change may never hold up the change itself for longer.
@@ -187,6 +190,57 @@ impl Live {
         for k in self.store.keys(&pk, "s#").await? {
             if viewer(&k).is_some_and(|(_, l, _)| l == link.to_string()) {
                 self.part(&pk, &k).await;
+            }
+        }
+        Ok(())
+    }
+
+    /// Forget a link whose row is about to go with its workspace.
+    pub async fn forget_share(&self, hash: &str) -> Result<()> {
+        self.store.take(&format!("s#{hash}"), "s").await?;
+        Ok(())
+    }
+
+    /// An account is being deleted: until its sign-in runs out, it gets no new workspace.
+    pub async fn close_account(&self, sub: &str) -> Result<()> {
+        self.store
+            .put(&format!("u#{sub}"), "x", "", now() + CLOSED_S)
+            .await
+    }
+
+    /// It couldn't be deleted after all.
+    pub async fn reopen_account(&self, sub: &str) -> Result<()> {
+        self.store.take(&format!("u#{sub}"), "x").await?;
+        Ok(())
+    }
+
+    pub async fn is_closed(&self, sub: &str) -> Result<bool> {
+        let row = self.store.get(&format!("u#{sub}"), "x").await?;
+        Ok(fresh(row).is_some())
+    }
+
+    /// Forget which workspace an account had.
+    pub async fn forget_account(&self, sub: &str) -> Result<()> {
+        self.store.take(&format!("u#{sub}"), "w").await?;
+        Ok(())
+    }
+
+    /// The workspace is gone: tell its open tabs, which then find that out, disconnect everyone, and delete every row it
+    /// has here, also those that notifications and GitHub keep.
+    pub async fn close_workspace(&self, ws: Uuid, from: Option<&str>) -> Result<()> {
+        self.changed(ws, from).await;
+        let pk = format!("w#{ws}");
+        for k in self.store.keys(&pk, "s#").await? {
+            self.part(&pk, &k).await;
+        }
+        for k in self.store.keys(&pk, "c#").await? {
+            if let Err(e) = self.sockets.close(k.trim_start_matches("c#")).await {
+                tracing::warn!(error = %e, "tab not disconnected");
+            }
+        }
+        for prefix in ["c#", "s#", "p#", "g#", "v"] {
+            for k in self.store.keys(&pk, prefix).await? {
+                self.store.take(&pk, &k).await?;
             }
         }
         Ok(())

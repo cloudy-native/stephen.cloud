@@ -1,17 +1,56 @@
 ---
 import Base from "../layouts/Base.astro";
+import { REPO_URL } from "../../../site";
 ---
-<Base title="Privacy" description="What this website and your own Stephen store.">
+<Base title="Privacy" description="What Stephen stores, who can read it, and how to delete it.">
   <h1>Privacy</h1>
-  <p class="lede">Placeholder, not legal text.</p>
-  <h2>This website</h2>
-  <p>It sets no cookies, has no analytics and loads nothing from other domains.</p>
-  <h2>Your Stephen</h2>
+  <p class="lede">What Stephen stores, who can read it, and how to delete it. This describes how the software works. It isn't a legal document.</p>
+
+  <h2>Two ways to use Stephen</h2>
+  <p>Either way, the same things are stored. What differs is whose Amazon Web Services (AWS) account they are in.</p>
   <ul>
-    <li>Your projects, tasks and agent sessions are stored in your own AWS account's database.</li>
-    <li>A Jira API token is encrypted (AES-256-GCM) before it is stored, and only used to read. A GitHub or Linear token for an import isn't stored.</li>
-    <li>If you turn on notifications, your browser maker's push service (Google, Apple, Mozilla or Microsoft) delivers them. They are encrypted for your browser, so it can't read them.</li>
-    <li>Stephen runs no AI and sends your content to no model provider. Your agents do what you tell them.</li>
-    <li>Signing in sets the cookies and local storage it needs; nothing tracks you.</li>
+    <li><b>Your own Stephen</b> runs in your AWS account. Whoever has access to that account runs it, and the author of Stephen can't see it.</li>
+    <li><b>The hosted app</b>, app.stephen.cloud, runs in the author's AWS account, in the United States. It isn't open for sign-ups yet.</li>
   </ul>
+
+  <h2>What is stored</h2>
+  <ul>
+    <li><b>Your account:</b> your email address, a password that Amazon Cognito keeps, and any passkey or authenticator app you add.</li>
+    <li><b>Your work:</b> the projects, tasks, notes, links and files that you and your agents put in, what your agents report about their sessions, and a history of who changed what.</li>
+    <li><b>Your preferences:</b> how you work, your priorities and your time zone.</li>
+    <li><b>Keys:</b> only a fingerprint (a SHA-256 hash) of agent tokens and share links. The token for a Jira connection and the keys of a GitHub connection are encrypted. The token for a one-time GitHub or Linear import isn't stored.</li>
+    <li><b>Devices:</b> if you turn on notifications, the address your browser gives for them.</li>
+    <li><b>Logs:</b> technical logs of the servers, kept for three months.</li>
+  </ul>
+
+  <h2>Who can read it</h2>
+  <ul>
+    <li><b>You</b>, and the agents you connect.</li>
+    <li><b>Anyone with a share link you made</b> can read that one project, without its files, until you remove the link or it runs out.</li>
+    <li><b>Whoever runs the Stephen you use</b> can read everything in it except your password, backups included. On the hosted app, that is the author of Stephen. Your work isn't encrypted against them, so don't put in what they mustn't see.</li>
+    <li><b>Other accounts can't.</b> Each has a workspace of its own, which the database keeps apart.</li>
+  </ul>
+
+  <h2>Where it goes</h2>
+  <ul>
+    <li><b>AWS</b> stores and runs all of it.</li>
+    <li><b>Notifications</b> go through your browser maker's service (Google, Apple, Mozilla or Microsoft). They are encrypted for your browser, so that service can't read them.</li>
+    <li><b>GitHub, Jira and Linear</b> are only asked for data, and only if you connect them.</li>
+    <li><b>No AI:</b> Stephen runs none and sends your work to no model provider. The agents you connect read it, and pass it to theirs.</li>
+  </ul>
+
+  <h2>Cookies and tracking</h2>
+  <p>This website sets no cookies, has no analytics and loads nothing from other domains. The app keeps your sign-in and settings in your browser, and has no analytics either.</p>
+
+  <h2 id="delete">Delete your account</h2>
+  <p>Open <b>Settings</b>, then <b>Delete account</b>, and type your email address. You can export everything first.</p>
+  <ul>
+    <li><b>At once:</b> your sign-in and your whole workspace are deleted, history included. Agents and share links stop working.</li>
+    <li><b>Files</b> can't be opened from Stephen any more. They are removed from storage within two days, and their old versions 30 days later.</li>
+    <li><b>Backups</b> keep a copy until they run out. On the hosted app that takes up to about six weeks. On your own Stephen, the nightly exports are kept for about 13 months unless you delete them sooner.</li>
+    <li><b>Not deleted:</b> copies you exported, what your agents kept, and a GitHub App you made for the connection, which you delete on GitHub.</li>
+  </ul>
+
+  <h2>Questions</h2>
+  <p><a href={`${REPO_URL}/issues`}>Open an issue</a>. Issues are public, so leave out anything private. The <a href="/docs/design/app/">Inside the app chapter</a> has the technical side.</p>
 </Base>

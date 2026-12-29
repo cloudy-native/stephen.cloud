@@ -39,6 +39,6 @@ Call `wrap_up` with:
 
 - `summary`: two lines: what moved, and what is next.
 - `costUsd`: the session cost if you know it; otherwise leave it out.
-- `planTomorrow`: the items the human confirmed (leave out if they didn't confirm).
+- `planTomorrow`: the items the human confirmed (leave out if they didn't confirm). They are added to what is already planned.
 
 Then tell the human in one line what is waiting on them, if anything.

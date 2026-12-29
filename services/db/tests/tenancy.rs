@@ -308,6 +308,8 @@ fn sources(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
 #[test]
 fn owner_access_is_listed() {
     let allowed = [
+        // Deleting an account: finding what it has, and removing its workspace.
+        ("db/src/account.rs", 2),
         // Sign-in lookup (twice), provisioning, release, demo reset (three).
         ("db/src/repo.rs", 7),
         // Export and restore.

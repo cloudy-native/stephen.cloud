@@ -82,6 +82,9 @@ pub async fn checkin(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
         if let Some(c) = call.connection {
             info["connection"] = json!(c);
         }
+        if let Some(chat) = call.conversation {
+            info["conversation"] = json!(chat);
+        }
         let s = pivot::start_session(db, ctx, &info).await?;
         session = s["id"].as_str().and_then(|s| s.parse().ok());
     }
@@ -97,7 +100,7 @@ pub fn wrap_up_tool() -> Value {
     tool(
         "wrap_up",
         "Wrap up",
-        "End the session with a summary and its cost, and optionally propose tomorrow's plan.",
+        "End the session with a summary and its cost, and optionally add tasks to tomorrow's plan. What is already planned for tomorrow stays.",
         json!({
             "summary": s("What happened this session"),
             "costUsd": { "type": "number", "minimum": 0 },
@@ -121,7 +124,7 @@ pub async fn wrap_up(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
         Some(items) => {
             let items = resolve_plan(app, call, items).await?;
             let tomorrow = tomorrow(app, call).await?;
-            Some(pivot::set_day_plan(db, ctx, Some(&tomorrow), &items).await?)
+            Some(pivot::change_day_plan(db, ctx, Some(&tomorrow), &items, &[], false).await?)
         }
         None => None,
     };

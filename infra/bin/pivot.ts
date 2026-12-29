@@ -3,7 +3,7 @@ import { App } from "aws-cdk-lib";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { CertStack } from "../lib/cert-stack";
-import { appConfig, appDomain, dbNames, dbSize, plan, region, signUps, stackName } from "../lib/config";
+import { appConfig, appDomain, dbNames, dbSize, passkeyDomain, plan, region, signUps, stackName } from "../lib/config";
 import { PivotStack } from "../lib/pivot-stack";
 
 const app = new App();
@@ -47,6 +47,7 @@ new PivotStack(app, name, {
   liveCodeDir: lambdaDir("live"),
   siteDir,
   domainName,
+  passkeyDomain: passkeyDomain(domainName),
   terminationProtection: true,
   description: `${cfg.product}: SPA, HTTP and WebSocket APIs, Rust Lambdas, Aurora Serverless v2, EventBridge, SQS, DynamoDB`,
 });

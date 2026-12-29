@@ -434,7 +434,8 @@ async fn related_work_handoff_across_two_sessions_without_github() {
     let d = call!(c,t,s,"capture",{"project":"TIDE","text":"Unrelated ticket"});
     call!(c,t,s,"link",{"task":d["key"],"url":pr,"fixes":false});
     call!(c,t,s,"fast_follow",{"task":f["key"],"after":a["key"]});
-    call!(c,t,s,"plan_day",{"items":[{"task":a["key"]},{"task":d["key"]}]});
+    let version = call!(c, t, s, "plan_day", {})["version"].clone();
+    call!(c,t,s,"plan_day",{"items":[{"task":a["key"]},{"task":d["key"]}],"version":version});
     let started = call!(c,t,s,"start",{"task":a["key"]});
     assert_eq!(started["fastFollows"][0]["key"], f["key"]);
     call!(c,t,s,"log",{"task":a["key"],"next":"Sign the test build"});
@@ -471,4 +472,108 @@ async fn related_work_handoff_across_two_sessions_without_github() {
     }
     assert_eq!(plan["items"][0]["handoffs"], expected);
     assert_eq!(call!(c,t,other,"get",{"task":d["key"]})["status"], "ready");
+}
+
+/// tools/call as Codex sends it, naming its chat (and, in newer versions, the chat's root).
+async fn chat_tool(
+    c: &Client,
+    token: &str,
+    connection: &str,
+    meta: &Value,
+    name: &str,
+    args: Value,
+) -> (bool, Value) {
+    let (s, _, v) = mcp(
+        &c.app,
+        token,
+        Some(connection),
+        json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": { "name": name, "arguments": args, "_meta": meta } }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let r = &v["result"];
+    let text = r["content"][0]["text"].as_str().unwrap_or("");
+    (
+        r["isError"] == true,
+        serde_json::from_str(text).unwrap_or_else(|_| json!(text)),
+    )
+}
+
+#[tokio::test]
+async fn a_chat_that_connects_again_keeps_its_session_and_claim() {
+    let Some((c, t, sid)) = mcp_client().await else {
+        return;
+    };
+    let key =
+        call!(c, t, sid, "capture", { "project": "TIDE", "text": "Codex work" })["key"].clone();
+    let task = || json!({ "task": key });
+    let (chat, other) = (Uuid::new_v4(), Uuid::new_v4());
+    let chat = json!({ "threadId": chat, "sessionId": chat });
+
+    let one = session(&c, &t, "codex-mcp-client").await;
+    let (_, r) = chat_tool(&c, &t, &one, &chat, "checkin", json!({ "project": "TIDE" })).await;
+    assert_eq!(r["sessionId"], one.as_str());
+    let (err, r) = chat_tool(&c, &t, &one, &chat, "start", task()).await;
+    assert!(!err, "{r}");
+
+    // The next prompt comes in on a new connection: same session, same claim.
+    let two = session(&c, &t, "codex-mcp-client").await;
+    let (err, r) = chat_tool(&c, &t, &two, &chat, "start", task()).await;
+    assert!(!err && r["claimed"] == true, "{r}");
+    assert!(r.get("tookOverFrom").is_none(), "{r}");
+    chat_tool(
+        &c,
+        &t,
+        &two,
+        &chat,
+        "log",
+        json!({ "task": key, "did": "x" }),
+    )
+    .await;
+    let d = call!(c, t, sid, "get", { "task": key });
+    let last = d["comments"].as_array().unwrap().last().unwrap();
+    assert_eq!(last["sessionId"], one.as_str(), "{last}");
+    // So does a subagent of the chat.
+    let sub = json!({ "threadId": Uuid::new_v4(), "sessionId": chat["sessionId"] });
+    let (err, r) = chat_tool(&c, &t, &two, &sub, "start", task()).await;
+    assert!(!err, "{r}");
+
+    // Another chat is refused, on its own connection and on one the first chat uses.
+    let other = json!({ "threadId": other, "sessionId": other });
+    let three = session(&c, &t, "codex-mcp-client").await;
+    let (err, r) = chat_tool(&c, &t, &three, &other, "start", task()).await;
+    assert!(err && r.as_str().unwrap().contains("takeOver"), "{r}");
+    let third = json!({ "threadId": Uuid::new_v4() });
+    let (_, r) = chat_tool(
+        &c,
+        &t,
+        &one,
+        &third,
+        "checkin",
+        json!({ "project": "TIDE" }),
+    )
+    .await;
+    assert_ne!(r["sessionId"], one.as_str(), "{r}");
+    let (err, r) = chat_tool(&c, &t, &one, &third, "start", task()).await;
+    assert!(err, "{r}");
+
+    // A wrap-up from the new connection ends the chat's one session and frees the task.
+    let (_, r) = chat_tool(&c, &t, &two, &chat, "wrap_up", json!({ "summary": "Stop" })).await;
+    assert_eq!(r["session"]["id"], one.as_str(), "{r}");
+    let (err, r) = chat_tool(&c, &t, &three, &other, "start", task()).await;
+    assert!(!err, "{r}");
+    // Checking in afterwards starts another session.
+    let four = session(&c, &t, "codex-mcp-client").await;
+    let (_, r) = chat_tool(
+        &c,
+        &t,
+        &four,
+        &chat,
+        "checkin",
+        json!({ "project": "TIDE" }),
+    )
+    .await;
+    assert_eq!(r["sessionId"], four.as_str(), "{r}");
+    assert_eq!(r["lastSession"]["summary"], "Stop", "{r}");
 }

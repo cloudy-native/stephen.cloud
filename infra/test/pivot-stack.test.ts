@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { CertStack } from "../lib/cert-stack";
-import { appConfig, appDomain, dbSize, plan, region, reserveApi, signUps, stackName, type DbNames, type DbSize, type Plan, type SignUps } from "../lib/config";
+import { appConfig, appDomain, dbSize, mailFrom, passkeyDomain, plan, region, reserveApi, signUps, stackName, type DbNames, type DbSize, type Plan, type SignUps } from "../lib/config";
 import { PivotStack } from "../lib/pivot-stack";
 
 function fakeDir(file: string): string {
@@ -23,6 +23,7 @@ function synth(
   names?: DbNames,
   p?: Plan,
   s?: SignUps,
+  passkeyDomain?: string,
 ): Template {
   const app = new App();
   const stack = new PivotStack(app, name, {
@@ -35,6 +36,7 @@ function synth(
     liveCodeDir: fakeDir("bootstrap"),
     siteDir: fakeDir("index.html"),
     domainName,
+    passkeyDomain,
   });
   return Template.fromStack(stack);
 }
@@ -133,6 +135,15 @@ describe("PivotStack", () => {
     assert.ok(!/script-src[^;]*unsafe/.test(csp), csp);
     const dist = Object.values(t.findResources("AWS::CloudFront::Distribution"))[0];
     assert.ok(dist.Properties.DistributionConfig.DefaultCacheBehavior.ResponseHeadersPolicyId.Ref, "the app uses it");
+  });
+
+  it("lets the API delete a sign-in, and nothing else about accounts", () => {
+    const statements = Object.values(t.findResources("AWS::IAM::Policy")).flatMap((p) => p.Properties.PolicyDocument.Statement);
+    const cognito = statements.filter((s) => JSON.stringify(s.Action).includes("cognito-idp:"));
+    assert.deepEqual(cognito.map((s) => s.Action), ["cognito-idp:AdminDeleteUser"]);
+    assert.match(JSON.stringify(cognito[0].Resource), /AuthUsers/);
+    const withPool = Object.values(t.findResources("AWS::Lambda::Function")).filter((f) => f.Properties.Environment?.Variables?.USER_POOL_ID);
+    assert.equal(withPool.length, 1, "the API");
   });
 
   it("keeps tasks' files in a private bucket that the API can sign for and the ops Lambda sweeps", () => {
@@ -299,6 +310,27 @@ describe("PivotStack", () => {
     t.hasResourceProperties("AWS::Cognito::UserPool", { DeletionProtection: "ACTIVE" });
   });
 
+  it("sends account mail through SES from the address in the settings, and through Cognito without one", () => {
+    assert.equal(mailFrom({}), undefined);
+    assert.equal(mailFrom({ STEPHEN_MAIL_FROM: "none" }), undefined);
+    assert.equal(mailFrom({ STEPHEN_MAIL_FROM: " Hello@Example.com " }), "hello@example.com");
+    for (const bad of ["example.com", "Stephen <hello@example.com>"]) {
+      assert.throws(() => mailFrom({ STEPHEN_MAIL_FROM: bad }), /must be an address/);
+    }
+    const pool = (tpl: Template): any => Object.values(tpl.findResources("AWS::Cognito::UserPool"))[0].Properties;
+    process.env.STEPHEN_MAIL_FROM = "hello@example.com";
+    let ses: any;
+    try {
+      ses = pool(synth("Stephen-hosted", "us-east-1", undefined, undefined, undefined, "free"));
+    } finally {
+      delete process.env.STEPHEN_MAIL_FROM;
+    }
+    assert.equal(ses.EmailConfiguration.EmailSendingAccount, "DEVELOPER");
+    assert.equal(ses.EmailConfiguration.From, "Stephen <hello@example.com>");
+    assert.match(JSON.stringify(ses.EmailConfiguration.SourceArn), /:ses:us-east-1:111111111111:identity\/example\.com/);
+    assert.equal(pool(t).EmailConfiguration, undefined);
+  });
+
   it("puts a firewall in front of a hosted stack, which blocks once sign-ups are open", () => {
     const acls = (tpl: Template): any[] =>
       Object.values(tpl.findResources("AWS::WAFv2::WebACL")).map((r) => r.Properties);
@@ -392,6 +424,20 @@ describe("PivotStack", () => {
       Description: "Pivot API (pivot)",
       Environment: { Variables: Match.objectLike({ PIVOT_URL: "https://pivot.example.com" }) },
     });
+  });
+
+  it("can give passkeys to a parent of its address, and changes nothing else", () => {
+    const template = (passkeys?: string) => synth("Stephen", "us-east-1", "app.example.com", undefined, undefined, "free", undefined, passkeys);
+    template("example.com").hasResourceProperties("AWS::Cognito::UserPool", { WebAuthnRelyingPartyID: "example.com" });
+    template().hasResourceProperties("AWS::Cognito::UserPool", { WebAuthnRelyingPartyID: "app.example.com" });
+    const read = (domain: string, app: string | undefined = "app.example.com") => passkeyDomain(app, { STEPHEN_PASSKEY_DOMAIN: domain });
+    assert.equal(read(" Example.com "), "example.com");
+    assert.equal(read("app.example.com"), "app.example.com");
+    assert.equal(read("none"), undefined);
+    assert.equal(passkeyDomain(undefined, {}), undefined);
+    // Not a parent, only alike, or a whole top-level domain: no browser would make a passkey.
+    for (const bad of ["other.com", "ample.com", "x.app.example.com", "com"]) assert.throws(() => read(bad), /STEPHEN_PASSKEY_DOMAIN/);
+    assert.throws(() => passkeyDomain(undefined, { STEPHEN_PASSKEY_DOMAIN: "example.com" }), /not set/);
   });
 
   it("makes the certificate in its own stack, validated in the given zone", () => {

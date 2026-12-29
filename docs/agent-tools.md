@@ -32,7 +32,7 @@ app, for a message to you or a pull request description.
 | `done` ✎ / `drop` ✎ | Move a task to Done (warns if checks lack evidence), or let it go with a reason or the task that supersedes it. |
 | `update` ✎ / `block` ✎ | Edit a task (title, priority, track, milestone, checks, status, rank); record that one task blocks another. |
 | `wait_for_build` ✎ | Make a task wait for a GitHub Actions workflow: its file (`workflow`) and the branch, tag or full commit hash (`ref`), or the address of one run. It is blocked until a run passes, whose files become its artifacts. If the run fails, a task in Ready or Doing goes to Needs you with the job that failed, and comes back when it runs again. `remove: true` stops waiting. Needs [GitHub connected](github.md). |
-| `plan_day` ✎ | Read today's Must and Stretch with carry-over counts and related work, or replace them. |
+| `plan_day` ✎ | Read today's Must and Stretch with carry-over counts and related work, or change them. See [Change the day's plan](#change-the-days-plan). |
 | `project_stage` ✎ | Spark, exploring, building, shipped, paused (wake date or note), abandoned (note), retired. |
 | `project_update` ✎ | Name, badge, colour, brief, rules, idle window. |
 | `track_add` ✎ | Add a track. |
@@ -41,7 +41,7 @@ app, for a message to you or a pull request description.
 | `artifact` ✎ / `artifact_remove` ✎ | Record or remove an output worth finding again (build, release, doc, video, site, dataset, model). It goes under its task's milestone unless you name another. |
 | `merge_projects` ✎ | Fold one project into another. |
 | `delete_task` ✎ / `delete_project` ✎ | Remove mistakes for good. The key must be typed back, and only a spark, abandoned or retired project can go. Marked destructive, so good clients ask first. |
-| `wrap_up` ✎ | End the session with a summary and cost, and optionally propose tomorrow's plan. |
+| `wrap_up` ✎ | End the session with a summary and cost, and optionally add tasks to tomorrow's plan. What is already planned for tomorrow stays. |
 
 ### Ask what changed
 
@@ -73,6 +73,18 @@ An agent attaches a screenshot or a log in three steps:
 The file goes straight to storage, so the agent needs a way to send it: a shell, and a network that allows `*.amazonaws.com`. A chat app
 without one can't attach or open files. The [limits](tasks.md#attach-pictures-and-files) are the ones you have. An agent can't
 take a file off.
+
+### Change the day's plan
+
+Several agents can change one day without undoing each other.
+
+- **Single tasks:** `plan_day` with `add` (`task` and an optional `slot`) and `remove` (task keys). The rest of the plan stays. A new
+  task goes last in its slot; one already planned moves to the `slot` you give.
+- **The whole day:** `items`, in order, with the `version` from your last read. If the plan changed since, nothing is
+  saved and the error has the current plan and its version. Without a `version`, `items` can add and reorder but is refused if it leaves
+  out a planned task.
+
+Every write replies with the new plan, its `version`, and `removed`: the keys it took off.
 
 ### Related work
 

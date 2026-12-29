@@ -67,7 +67,7 @@ Taking a file off a note or a check only unlinks it, so undo works. The space co
 
 1. It deletes the rows of files that no note or check uses, a day after their upload. That covers uploads nobody saved, too. A deleted
    task's files stay for the 30 days it can come back, and count until then.
-2. It lists the bucket and deletes what has no row. So files follow their rows whatever removed them, a deleted project included,
+2. It lists the bucket and deletes what has no row. So files follow their rows whatever removed them, a deleted project or [account](accounts.md#deleting-an-account) included,
    and nothing else has to remember to.
 
 S3 keeps deleted files for 30 more days as old versions. That is for restoring the database to an earlier day: the rows come back, and

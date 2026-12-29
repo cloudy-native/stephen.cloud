@@ -10,6 +10,7 @@ import {
   type SignInOutput,
 } from "aws-amplify/auth";
 import { createSignal, Match, Switch } from "solid-js";
+import { PRIVACY_URL } from "../links";
 import { Card, Field } from "./ui";
 
 type Screen = "signIn" | "passkey" | "signUp" | "confirmSignUp" | "forgot" | "reset" | "totp" | "newPassword";
@@ -154,6 +155,11 @@ export function AuthScreens(props: { signUpsClosed: boolean }) {
         >
           <Field label="Email" type="email" value={email()} onChange={setEmail} autocomplete="username" />
           <Field label="Password" type="password" value={password()} onChange={setPassword} autocomplete="new-password" />
+          <p class="notice">
+            <a href={PRIVACY_URL} target="_blank" rel="noopener">
+              Privacy: what Stephen stores
+            </a>
+          </p>
         </Card>
       </Match>
 

@@ -520,7 +520,7 @@ A [share link](#a-reader-follows-a-blocker) grants read access to one project un
 
 Deletion requires the agent to repeat the key. A project must also be an idea, abandoned or retired.
 
-The database records changes and their authors in the same transaction. The app and agents can read and append history but cannot erase it. Deleted tasks leave their text in history. List order and the daily plan are exceptions.
+The database records changes and their authors in the same transaction. The app and agents can read and append history but cannot erase it. It goes only when you [delete your whole account](accounts.md#deleting-an-account), which no agent can do. Deleted tasks leave their text in history. List order and the daily plan are exceptions.
 
 <img src="../images/history.webp" alt="A project's History: each change with its time, who made it, and the value before and after">
 
@@ -553,7 +553,7 @@ Each account gets a workspace. What happens if a query forgets to filter by work
 
 ## What this doesn't cover
 
-- **Owner access.** Identity lookups, provisioning, migrations, backups, file cleanup and recovery need broader database privileges. The API drops them for workspace transactions. [Tests](../../services/db/tests/tenancy.rs) guard the exceptions. The AWS account owner still controls the data.
+- **Owner access.** Identity lookups, provisioning, migrations, backups, file cleanup, account deletion and recovery need broader database privileges. The API drops them for workspace transactions. [Tests](../../services/db/tests/tenancy.rs) guard the exceptions. The AWS account owner still controls the data.
 - **Shared capacity.** One workspace can slow another. Public deployments can apply workspace quotas, per-IP firewall rules and limits of 60 calls per minute and 2,000 per day per agent token.
 - **Audit status.** No external firm has audited Stephen. [Report a problem](https://github.com/cloudy-native/stephen.cloud/issues).
 

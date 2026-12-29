@@ -61,6 +61,8 @@ export interface AppConfig {
   logRetention: RetentionDays;
   plan: Plan;
   signUps: SignUps;
+  /** Cognito's mail comes from this address, through SES; unset: from Cognito's own, about 50 a day. */
+  mailFrom?: string;
   /** At most this many API Lambdas at once (each makes Data API calls); unset: the account's pool, or its limit is too low. */
   apiConcurrency?: number;
   /** HTTP API default-route throttle: caps runaway cost and abuse. */
@@ -98,6 +100,19 @@ export function appDomain(env: Env = process.env): string | undefined {
   return domain;
 }
 
+/**
+ * The domain passkeys belong to, from STEPHEN_PASSKEY_DOMAIN: the app's address or a parent of it, so that one passkey can
+ * serve every address under that parent. Unset, empty or "none": the app's address alone.
+ */
+export function passkeyDomain(app: string | undefined, env: Env = process.env): string | undefined {
+  const domain = setting(env, "PASSKEY_DOMAIN")?.toLowerCase();
+  if (!domain || domain === "none") return undefined;
+  if (!domain.includes(".") || !app || (app !== domain && !app.endsWith(`.${domain}`))) {
+    throw new Error(`STEPHEN_PASSKEY_DOMAIN must be STEPHEN_DOMAIN (${app ?? "not set"}) or a parent of it, not "${domain}"`);
+  }
+  return domain;
+}
+
 /** The database's size: STEPHEN_DB_SIZE, or "large". */
 export function dbSize(env: Env = process.env): DbSize {
   const size = setting(env, "DB_SIZE")?.toLowerCase() || "large";
@@ -121,6 +136,19 @@ export function signUps(env: Env = process.env): SignUps {
   return s;
 }
 
+/**
+ * The address account mail comes from: STEPHEN_MAIL_FROM. What follows the @ must be a domain verified in SES, in the
+ * stack's account and region. Unset or "none": Cognito's own sender.
+ */
+export function mailFrom(env: Env = process.env): string | undefined {
+  const from = env.STEPHEN_MAIL_FROM?.trim().toLowerCase();
+  if (!from || from === "none") return undefined;
+  if (!/^[a-z0-9._+-]+@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(from)) {
+    throw new Error(`STEPHEN_MAIL_FROM must be an address such as hello@example.com, not "${from}"`);
+  }
+  return from;
+}
+
 /** Whether a free stack may reserve Lambdas for its API. scripts/app.sh says no in an account whose limit is too low. */
 export function reserveApi(env: Env = process.env): boolean {
   return env.PIVOT_API_RESERVE !== "none";
@@ -133,6 +161,7 @@ export function appConfig(
   p: Plan = "own",
   s: SignUps = "closed",
   reserve = reserveApi(),
+  from = mailFrom(),
 ): AppConfig {
   const free = p === "free";
   return {
@@ -140,6 +169,7 @@ export function appConfig(
     product: stack.split("-")[0],
     plan: p,
     signUps: s,
+    mailFrom: from,
     apiConcurrency: free && reserve ? 20 : undefined,
     logRetention: RetentionDays.THREE_MONTHS,
     apiThrottle: { rateLimit: 100, burstLimit: 200 },
