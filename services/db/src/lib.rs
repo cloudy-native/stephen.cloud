@@ -12,6 +12,7 @@ use async_trait::async_trait;
 use std::sync::Arc;
 use uuid::Uuid;
 
+pub mod account;
 pub mod backup;
 pub mod changes;
 mod data_api;

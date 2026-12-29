@@ -26,6 +26,9 @@ so far. It isn't yet tried on real Cognito. Browsers let any site under `stephen
 To close sign-ups again, set `closed` and deploy. Accounts that exist keep working, and so does a sign-up that was waiting for
 its code: delete accounts that are still *Unconfirmed* in the Cognito console if you don't want them.
 
+People can [delete their account](accounts.md#deleting-an-account) themselves. After restoring a backup, delete the workspaces of
+those who did so since it was made.
+
 ## Two stacks side by side
 
 Give each stack a clone of its own and an AWS account of its own. Each clone's `infra/.env` names its account, so the same

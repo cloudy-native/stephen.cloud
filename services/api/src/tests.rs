@@ -20,6 +20,7 @@ macro_rules! call {
     }};
 }
 
+mod account;
 mod alerts;
 mod attachments;
 mod builds;
@@ -56,6 +57,7 @@ fn base(url: &str) -> App {
         push: None,
         github: None,
         files: None,
+        sign_ins: None,
         trackers: None,
         ctx_cache: Default::default(),
         seen: Default::default(),

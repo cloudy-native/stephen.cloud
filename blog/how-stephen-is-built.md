@@ -72,7 +72,7 @@ be an idea, abandoned or retired first.
 **Changes go on the record.** The database itself notes what changed, when, and which person or agent did
 it, in the same step as the change. The app and the agents can add to that record and read it. They have no permission to
 edit or erase it, so an agent can't tidy away its own tracks. The record stays when a task is deleted, along with the text that was in
-it. Only small things are left out, such as the order of a list and your plan for the day.
+it. It goes only when you delete your whole account, which no agent can do. Only small things are left out, such as the order of a list and your plan for the day.
 
 <img src="../docs/images/history.webp" alt="A project's History: each change with its time, who made it, and the value before and after">
 

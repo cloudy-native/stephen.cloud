@@ -137,6 +137,15 @@ describe("PivotStack", () => {
     assert.ok(dist.Properties.DistributionConfig.DefaultCacheBehavior.ResponseHeadersPolicyId.Ref, "the app uses it");
   });
 
+  it("lets the API delete a sign-in, and nothing else about accounts", () => {
+    const statements = Object.values(t.findResources("AWS::IAM::Policy")).flatMap((p) => p.Properties.PolicyDocument.Statement);
+    const cognito = statements.filter((s) => JSON.stringify(s.Action).includes("cognito-idp:"));
+    assert.deepEqual(cognito.map((s) => s.Action), ["cognito-idp:AdminDeleteUser"]);
+    assert.match(JSON.stringify(cognito[0].Resource), /AuthUsers/);
+    const withPool = Object.values(t.findResources("AWS::Lambda::Function")).filter((f) => f.Properties.Environment?.Variables?.USER_POOL_ID);
+    assert.equal(withPool.length, 1, "the API");
+  });
+
   it("keeps tasks' files in a private bucket that the API can sign for and the ops Lambda sweeps", () => {
     t.hasResourceProperties("AWS::S3::Bucket", {
       CorsConfiguration: { CorsRules: [Match.objectLike({ AllowedMethods: ["PUT"], AllowedHeaders: ["content-type"] })] },
