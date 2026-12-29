@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 440" role="img" aria-labelledby="title desc" font-family="system-ui, sans-serif">
+<title id="title">Save, undo and rollback</title><desc id="desc">Undo sends a new edit. Failure restores just the changed fields in the browser.</desc>
+<defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#485574"/></marker></defs>
+<rect width="480" height="440" fill="#f7f9fe"/>
+<rect x="104" y="16" width="272" height="68" rx="11" fill="#eaf0ff" stroke="none"/>
+<text x="240" y="43" text-anchor="middle" fill="#3154cc" font-weight="700" font-size="18">Edit the title</text>
+<text x="240" y="67" text-anchor="middle" fill="#172343" font-weight="450" font-size="16">Keep the previous fields</text>
+<path d="M240 84V114" fill="none" stroke="#485574" stroke-width="2" marker-end="url(#tip)"/>
+<rect x="104" y="116" width="272" height="68" rx="11" fill="#eaf0ff" stroke="none"/>
+<text x="240" y="143" text-anchor="middle" fill="#3154cc" font-weight="700" font-size="18">Update the row</text>
+<text x="240" y="167" text-anchor="middle" fill="#172343" font-weight="450" font-size="16">Send the patch to the API</text>
+<path d="M240 184V206H122V250" fill="none" stroke="#485574" stroke-width="2" marker-end="url(#tip)"/>
+<path d="M240 206H358V250" fill="none" stroke="#485574" stroke-width="2" marker-end="url(#tip)"/>
+<text x="70" y="232" text-anchor="middle" fill="#12674f" font-weight="700" font-size="16">Saved</text>
+<text x="412" y="232" text-anchor="middle" fill="#96500e" font-weight="700" font-size="16">Failed</text>
+<rect x="14" y="252" width="216" height="68" rx="11" fill="#e0f5ed" stroke="none"/>
+<text x="122" y="279" text-anchor="middle" fill="#12674f" font-weight="700" font-size="18">Keep the edit</text>
+<text x="122" y="303" text-anchor="middle" fill="#172343" font-weight="450" font-size="16">Offer Undo</text>
+<rect x="250" y="252" width="216" height="68" rx="11" fill="#fff0d5" stroke="none"/>
+<text x="358" y="279" text-anchor="middle" fill="#96500e" font-weight="700" font-size="18">Roll back</text>
+<text x="358" y="303" text-anchor="middle" fill="#172343" font-weight="450" font-size="16">Explain the failure</text>
+<path d="M122 320V352" fill="none" stroke="#485574" stroke-width="2" marker-end="url(#tip)"/>
+<rect x="14" y="354" width="216" height="68" rx="11" fill="#eaf0ff" stroke="none"/>
+<text x="122" y="381" text-anchor="middle" fill="#3154cc" font-weight="700" font-size="18">Undo selected</text>
+<text x="122" y="405" text-anchor="middle" fill="#172343" font-weight="450" font-size="16">Send the old fields</text>
+<text x="358" y="383" text-anchor="middle" fill="#485574" font-weight="500" font-size="17">A rollback makes</text>
+<text x="358" y="406" text-anchor="middle" fill="#485574" font-weight="500" font-size="17">no second request.</text>
+</svg>

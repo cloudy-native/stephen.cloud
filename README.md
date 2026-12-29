@@ -191,9 +191,8 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 | `services/live` | Live updates (shared with the API and the importer) and the Lambda that lets a browser onto the WebSocket |
 | `cli` | `stephen`, a one-file command line for CI and agents without MCP ([how](docs/agent-tools.md#the-command-line)) |
 | `infra` | AWS CDK (TypeScript): one stack, `Stephen` (`Pivot` if it was made [under the first name](docs/design.md#names)) |
-| `website` | The public website, [stephen.cloud](https://stephen.cloud): home page, docs, skills, blog, release notes. Static Astro, no sign-in, its own stack (`PivotWebsite`) |
+| `website` | The public website, [stephen.cloud](https://stephen.cloud): home page, docs, skills, release notes. Static Astro, no sign-in, its own stack (`PivotWebsite`) |
 | `docs` | The docs, written once as Markdown and published by `website`, plus the technical design, [`design.md`](docs/design.md) |
-| `blog` | Blog posts, as Markdown, published by `website` |
 | `skills` | Agent skills, published by `website` |
 | `CHANGELOG.md`, `VERSION`, `scripts` | Release notes (published by `website`), the current version, and the script that writes both ([how](docs/design/releases.md)) |
 | `web` | SolidJS 2 SPA (Vite, Amplify Auth): sign-in, MFA, passkeys, and Stephen (Home, projects, board, Ideas, Shelf, task panel, command bar, agent tokens) on the API, or offline on IndexedDB |
