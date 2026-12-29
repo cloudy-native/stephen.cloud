@@ -82,6 +82,9 @@ pub async fn checkin(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
         if let Some(c) = call.connection {
             info["connection"] = json!(c);
         }
+        if let Some(chat) = call.conversation {
+            info["conversation"] = json!(chat);
+        }
         let s = pivot::start_session(db, ctx, &info).await?;
         session = s["id"].as_str().and_then(|s| s.parse().ok());
     }

@@ -18,7 +18,53 @@ pub async fn live_session(db: &Db, ctx: Ctx, connection: Uuid) -> Result<Option<
     })
 }
 
-/// `{agent, model, repo, branch, device, projectId, connection}` (all optional).
+/// The session of a chat that names itself, whichever connection it comes in on: its open one, else the open one of
+/// `connection` that no chat has yet, else its last one. None if the connection belongs to another chat.
+pub async fn conversation_session(
+    db: &Db,
+    ctx: Ctx,
+    conversation: Uuid,
+    connection: Option<Uuid>,
+) -> Result<Option<Uuid>> {
+    const NEWEST: &str = "SELECT CAST(COALESCE((SELECT jsonb_build_object('id', id, 'open', ended_at IS NULL) FROM sessions
+           WHERE conversation = CAST(:conv AS uuid) AND member_id = CAST(:me AS uuid)
+           ORDER BY ended_at IS NULL DESC, started_at DESC LIMIT 1), 'null') AS text)";
+    let id = |v: &Value| v["id"].as_str().and_then(|s| s.parse().ok());
+    in_ws!(db, ctx, |tx| async {
+        let known = [("conv", p(conversation)), ("me", p(ctx.me))];
+        let found: Value = json(tx.query(NEWEST, &known).await?)?;
+        if found["open"] == true {
+            return Ok(id(&found));
+        }
+        if let Some(c) = connection {
+            let adopted: Value = json(
+                tx.query(
+                    "WITH u AS (UPDATE sessions SET conversation = CAST(:conv AS uuid)
+                       WHERE id = (SELECT id FROM sessions
+                           WHERE (id = CAST(:c AS uuid) OR connection = CAST(:c AS uuid)) AND member_id = CAST(:me AS uuid)
+                           ORDER BY started_at DESC LIMIT 1)
+                         AND conversation IS NULL AND ended_at IS NULL
+                       RETURNING id)
+                     SELECT CAST(jsonb_build_object('id', (SELECT id FROM u)) AS text)",
+                    &[
+                        ("conv", p(conversation)),
+                        ("c", p(c)),
+                        ("me", p(ctx.me)),
+                    ],
+                )
+                .await?,
+            )?;
+            if let Some(sid) = id(&adopted) {
+                return Ok(Some(sid));
+            }
+        }
+        // Again: another call of this chat may have just taken the connection's session.
+        let found: Value = json(tx.query(NEWEST, &known).await?)?;
+        Ok(id(&found))
+    })
+}
+
+/// `{agent, model, repo, branch, device, projectId, connection, conversation}` (all optional).
 /// On a connection's later sessions the agent is the first one's.
 pub async fn start_session(db: &Db, ctx: Ctx, body: &Value) -> Result<Value> {
     only(
@@ -31,14 +77,16 @@ pub async fn start_session(db: &Db, ctx: Ctx, body: &Value) -> Result<Value> {
             "device",
             "projectId",
             "connection",
+            "conversation",
         ],
     )?;
     in_ws!(db, ctx, |tx| async {
         json(
             tx.query(
                 "WITH j AS (SELECT CAST(:body AS jsonb) AS b)
-                 INSERT INTO sessions (member_id, project_id, connection, agent, model, repo, branch, device)
+                 INSERT INTO sessions (member_id, project_id, connection, conversation, agent, model, repo, branch, device)
                  SELECT CAST(:me AS uuid), CAST(b->>'projectId' AS uuid), CAST(b->>'connection' AS uuid),
+                   CAST(b->>'conversation' AS uuid),
                    COALESCE(b->>'agent', (SELECT agent FROM sessions WHERE id = CAST(b->>'connection' AS uuid)), ''),
                    COALESCE(b->>'model', ''), COALESCE(b->>'repo', ''), COALESCE(b->>'branch', ''),
                    COALESCE(b->>'device', '')
