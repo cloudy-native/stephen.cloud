@@ -12,6 +12,7 @@
 #   STEPHEN_ACCOUNT  the AWS account number to insist on (optional)
 #   STEPHEN_PASSKEY_DOMAIN  the domain passkeys belong to, if it is a parent of STEPHEN_DOMAIN: see docs/design/hosted.md
 #   STEPHEN_MAIL_FROM  the address account mail comes from, through SES: see docs/design/hosted.md
+#   STEPHEN_ALARM_EMAIL  who gets the firewall's alarms on the free plan: see docs/design/hosted.md
 #   STEPHEN_PLAN     own (default), or free for the hosted app: see docs/design/hosted.md
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
