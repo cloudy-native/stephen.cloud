@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { CertStack } from "../lib/cert-stack";
-import { appConfig, appDomain, authDomain, dbSize, googleClient, mailFrom, passkeyDomain, plan, region, reserveApi, signUps, stackName, type DbNames, type DbSize, type Plan, type SignUps } from "../lib/config";
+import { alarmEmail, appConfig, appDomain, authDomain, dbSize, googleClient, mailFrom, passkeyDomain, plan, region, reserveApi, signUps, stackName, type DbNames, type DbSize, type Plan, type SignUps } from "../lib/config";
 import { SPA_REWRITE } from "../lib/constructs/web";
 import { PivotStack } from "../lib/pivot-stack";
 
@@ -350,7 +350,7 @@ describe("PivotStack", () => {
     const open = synth("Pivot-hosted", "us-east-1", undefined, undefined, undefined, "free", "open");
     const limits = (tpl: Template) =>
       acls(tpl).flatMap((a) =>
-        a.Rules.map((r: any) => [a.Scope, r.Name, r.Statement.RateBasedStatement.Limit, Object.keys(r.Action)[0]].join(" ")),
+        a.Rules.filter((r: any) => !r.Name.endsWith("-near")).map((r: any) => [a.Scope, r.Name, r.Statement.RateBasedStatement.Limit, Object.keys(r.Action)[0]].join(" ")),
       );
     const counted = [
       "CLOUDFRONT oauth 100 Count",
@@ -363,12 +363,60 @@ describe("PivotStack", () => {
     assert.deepEqual(limits(free), counted);
     assert.deepEqual(limits(open), counted.map((l) => l.replace("Count", "Block")));
     // CloudFormation wants the header's name under "Name", which the types don't check.
-    assert.deepEqual(JSON.stringify(acls(free)).match(/"SingleHeader":\{[^}]*\}/g), Array(3).fill('"SingleHeader":{"Name":"x-amz-target"}'));
+    assert.deepEqual(JSON.stringify(acls(free)).match(/"SingleHeader":\{[^}]*\}/g), Array(6).fill('"SingleHeader":{"Name":"x-amz-target"}'));
     // Both are in use: CloudFront's by the distribution, the other by the user pool.
     const [dist]: any[] = Object.values(free.findResources("AWS::CloudFront::Distribution"));
     assert.ok(dist.Properties.DistributionConfig.WebACLId);
     free.resourceCountIs("AWS::WAFv2::WebACLAssociation", 1);
     assert.throws(() => synth("Pivot-hosted", "eu-west-1", undefined, undefined, undefined, "free"), /must be in us-east-1/);
+  });
+
+  it("warns when an address gets close to one of the firewall's limits, whether they count or block", () => {
+    t.resourceCountIs("AWS::CloudWatch::Alarm", 0);
+    t.resourceCountIs("AWS::SNS::Topic", 0);
+    for (const s of ["closed", "open"] as const) {
+      const free = synth("Pivot-hosted", "us-east-1", undefined, undefined, undefined, "free", s);
+      const watched = Object.values(free.findResources("AWS::CloudWatch::Alarm")).map(({ Properties: a }: any) => {
+        assert.deepEqual([a.Namespace, a.MetricName, a.Statistic, a.Period], ["AWS/WAFV2", "CountedRequests", "Sum", 300]);
+        assert.deepEqual([a.Threshold, a.ComparisonOperator, a.TreatMissingData], [1, "GreaterThanOrEqualToThreshold", "notBreaching"]);
+        assert.equal(a.AlarmActions.length, 1);
+        const d = Object.fromEntries(a.Dimensions.map((x: any) => [x.Name, x.Value]));
+        return [d.WebACL, d.Rule, d.Region ?? "global"].join(" ");
+      });
+      const twins = Object.values(free.findResources("AWS::WAFv2::WebACL")).flatMap(({ Properties: a }: any) => {
+        const rules = [...a.Rules].sort((x, y) => x.Priority - y.Priority);
+        const near = rules.slice(0, rules.length / 2);
+        return near.map((n, i) => {
+          const limit = rules[near.length + i];
+          assert.equal(n.Name, `${limit.Name}-near`);
+          assert.deepEqual(n.Action, { Count: {} });
+          const { Limit: low, ...what } = n.Statement.RateBasedStatement;
+          const { Limit: high, ...same } = limit.Statement.RateBasedStatement;
+          assert.equal(low, high * 0.8);
+          assert.deepEqual(what, same);
+          return [a.VisibilityConfig.MetricName, n.VisibilityConfig.MetricName, a.Scope === "REGIONAL" ? "us-east-1" : "global"].join(" ");
+        });
+      });
+      assert.equal(watched.length, 6);
+      assert.ok(watched.includes("pivot-hosted-web oauth-near global"));
+      assert.ok(watched.includes("pivot-hosted-accounts codes-near us-east-1"));
+      assert.deepEqual(watched.sort(), twins.sort());
+      free.resourceCountIs("AWS::SNS::Subscription", 0);
+    }
+  });
+
+  it("mails the firewall's alarms to the address in the settings", () => {
+    assert.equal(alarmEmail({}), undefined);
+    assert.equal(alarmEmail({ STEPHEN_ALARM_EMAIL: "none" }), undefined);
+    assert.throws(() => alarmEmail({ STEPHEN_ALARM_EMAIL: "example.com" }), /STEPHEN_ALARM_EMAIL must be an address/);
+    process.env.STEPHEN_ALARM_EMAIL = "ops@example.com";
+    try {
+      const free = synth("Pivot-hosted", "us-east-1", undefined, undefined, undefined, "free");
+      free.hasResourceProperties("AWS::SNS::Subscription", { Protocol: "email", Endpoint: "ops@example.com" });
+      synth().resourceCountIs("AWS::SNS::Subscription", 0);
+    } finally {
+      delete process.env.STEPHEN_ALARM_EMAIL;
+    }
   });
 
   it("has CloudFront prove itself to a hosted stack's API, which starts asking only after CloudFront does it", () => {

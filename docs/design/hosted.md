@@ -9,14 +9,15 @@ It is deployed at app.stephen.cloud, with sign-ups closed.
 
 ## Settings
 
-Two settings in `infra/.env` make a stack the hosted app, a third gives it a sender of its own, and a fourth adds Google. They,
-and the passkey setting below, are left out of `.env.example`.
+Two settings in `infra/.env` make a stack the hosted app, a third gives it a sender of its own, a fourth says who hears about
+its firewall, and a fifth adds Google. They, and the passkey setting below, are left out of `.env.example`.
 
 | Setting | What |
 | --- | --- |
 | `STEPHEN_PLAN` | `own` (the default): no limits. `free`: [limits](accounts.md#limits) for each workspace and agent token, no Jira import or GitHub, a [firewall](#firewall), nightly exports kept 35 days. Needs `STEPHEN_REGION=us-east-1` |
 | `STEPHEN_SIGNUPS` | `closed` (the default): [only invited people](accounts.md#who-can-make-an-account). `open`: anyone who can open the address makes an account with an email address, a password and an emailed code |
 | `STEPHEN_MAIL_FROM` | Unset or `none` (the default): Cognito mails codes and invitations itself, from an Amazon address, about 50 a day. An address, such as `hello@stephen.cloud`: they come from it [through Amazon SES](#mail). Set it before opening sign-ups |
+| `STEPHEN_ALARM_EMAIL` | Unset or `none` (the default): the [firewall's alarms](#alarms) show in CloudWatch only. An address: they are also mailed there, once its owner clicks the link in the mail AWS sends after the deploy |
 | `STEPHEN_GOOGLE_SECRET` | Unset or `none` (the default): people sign in with a password or passkey. The name of a secret in Secrets Manager: also [with Google](#google) |
 
 Another says which domain passkeys belong to. `STEPHEN_PASSKEY_DOMAIN` is `STEPHEN_DOMAIN` or a parent of it. Left out, it is the
@@ -147,7 +148,31 @@ would have blocked it. With `STEPHEN_SIGNUPS=open` the rules block, with a 429 t
 (`services/api/src/edge.rs`). The deploy updates the Lambda only after CloudFront sends the header everywhere. Such calls still
 use up some of the API's shared request limit.
 
-The firewall costs about $15 a month, plus $0.60 for each million requests. It doesn't stop an attack from many addresses, or a slow one.
+The firewall costs about $22 a month with its alarms, plus $0.60 for each million requests. From 2027-02-01 AWS charges for what
+it protects instead of for rules, which makes it about $15 ([pricing](https://aws.amazon.com/waf/pricing/)). It doesn't stop an attack from many addresses, or a slow one.
+
+### Alarms
+
+Each of the six limits has a CloudWatch alarm, `<stack>-web-<rule>` or `<stack>-accounts-<rule>`, in us-east-1. It goes off when
+one IP address passes 80% of the limit in 5 minutes, whether the rules count or block, and goes back to OK after 5 minutes
+without that.
+
+A rate rule counts nothing until an address passes its limit, so its own metric can't warn of one that is close. Each rule
+therefore has a twin named `<rule>-near`, with 80% of its limit, that only ever counts. The alarm watches the twin, and the
+twins run first, so a limit that blocks doesn't hide requests from them.
+
+The alarms publish to an SNS topic (the stack's `AlarmTopic` output). `STEPHEN_ALARM_EMAIL` subscribes an address to it. The mail
+names the rule and its limit, but not the address that passed it: find that in the web ACL's sampled requests, which AWS keeps
+for 3 hours.
+
+To see that they exist after a deploy:
+
+```bash
+aws cloudwatch describe-alarms --region us-east-1 --alarm-name-prefix stephen-hosted- \
+  --query "MetricAlarms[].[AlarmName,StateValue]" --output table
+```
+
+The alarms haven't gone off on real AWS yet: the tests check only what the stack would create.
 
 ## Agent tokens
 
