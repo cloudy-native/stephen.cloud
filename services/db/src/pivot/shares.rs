@@ -120,8 +120,8 @@ pub async fn share_link(db: &Db, token: &str) -> Result<Option<ShareLink>> {
 /// about a security alert.
 pub async fn shared_project(db: &Db, link: ShareLink) -> Result<Value> {
     let mut tx = db.begin_ws(link.ws).await?;
-    let r = tx
-        .query(
+    let r = query_large(
+            &mut *tx,
             "WITH p AS (
                SELECT x.* FROM projects x JOIN share_links s ON s.project_id = x.id
                WHERE s.id = CAST(:link AS uuid) AND (s.expires_at IS NULL OR s.expires_at > now())

@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 pub fn routes() -> Router<App> {
     let shared = Router::new()
         .route("/api/shared/history/{id}", get(history))
-        .route("/api/shared/project", get(project))
+        .route("/api/shared/project", get(project).layer(crate::zipped()))
         .route("/api/shared/ticket", get(ticket))
         .route("/api/shared/version", get(version))
         .layer(middleware::from_fn(private));

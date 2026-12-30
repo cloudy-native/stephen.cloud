@@ -95,7 +95,7 @@ Several calls can be waiting at once. The backend counts them and clears the wak
 
 ### When the page is ready
 
-[store.ts](../../web/src/app/store.ts) reads the snapshot first. The returned version becomes the starting point for live updates. The next read gets Today.
+[store.ts](../../web/src/app/store.ts) reads the snapshot first. The returned version becomes the starting point for live updates. The next read gets Today. A large workspace arrives in the same single answer; the server [reads it from the database in pieces](../design.md#the-parts).
 
 ```ts
 const s = await repo.load();

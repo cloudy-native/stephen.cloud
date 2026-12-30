@@ -81,6 +81,12 @@ Choices everything else depends on:
   rule stays on the server. It keeps nothing on disk: its session is an id in `STEPHEN_SESSION`.
 - **No AI inside.** Agents connect to Stephen. It calls no model.
 - **Lambdas stay out of the VPC.** They reach Aurora only through the RDS Data API.
+- **The whole workspace is one read, whatever its size.** The Data API returns at most 1 MiB for a statement. The snapshot the
+  app starts from and a shared project can pass that, so they go through `query_large` (`services/db/src/lib.rs`): text over
+  500 KB is built once, kept in a setting that ends with the transaction, and read in pieces of 250,000 characters. The pieces
+  are one moment's data, and a smaller workspace still costs one statement. Both answers are sent as gzip to a client that
+  takes it, because a Lambda returns at most 6 MB. A workspace whose gzip is over about 4.5 MB (roughly 15 MB of ordinary text)
+  still doesn't load. The Postgres the tests use refuses a reply over 1 MiB too.
 - **A deploy checks where it is going.** `app.sh` stops in an AWS account other than `STEPHEN_ACCOUNT`, and asks you to type the
   stack's name before it changes the live address or passkey domain (which breaks passkeys) or the live [plan](design/hosted.md).
 - **Migrations go first.** A deploy migrates the database before it updates the API and importer Lambdas, so a migration must

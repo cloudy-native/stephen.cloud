@@ -17,6 +17,7 @@ use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
 };
+use tower_http::compression::CompressionLayer;
 use uuid::Uuid;
 
 mod account;
@@ -68,11 +69,17 @@ struct App {
 /// The largest request body: a 100,000-character description, all of it in 4-byte characters, and then some.
 const MAX_BODY: usize = 512 * 1024;
 
+/// For replies that grow with the workspace: a Lambda returns at most 6 MB, which JSON text passes long before its
+/// gzip does.
+fn zipped() -> CompressionLayer {
+    CompressionLayer::new()
+}
+
 fn router(app: App) -> Router {
     Router::new()
         .route("/info", get(info))
         .route("/api/health", get(health))
-        .route("/api/snapshot", get(snapshot))
+        .route("/api/snapshot", get(snapshot).layer(zipped()))
         .route("/api/issues", post(create_issue))
         .route(
             "/api/issues/{id}",
