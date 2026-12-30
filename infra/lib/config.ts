@@ -63,6 +63,8 @@ export interface AppConfig {
   signUps: SignUps;
   /** Cognito's mail comes from this address, through SES; unset: from Cognito's own, about 50 a day. */
   mailFrom?: string;
+  /** Gets the firewall's alarms, on the free plan; unset: they show in CloudWatch only. */
+  alarmEmail?: string;
   /** At most this many API Lambdas at once (each makes Data API calls); unset: the account's pool, or its limit is too low. */
   apiConcurrency?: number;
   /** HTTP API default-route throttle: caps runaway cost and abuse. */
@@ -141,12 +143,21 @@ export function signUps(env: Env = process.env): SignUps {
  * stack's account and region. Unset or "none": Cognito's own sender.
  */
 export function mailFrom(env: Env = process.env): string | undefined {
-  const from = env.STEPHEN_MAIL_FROM?.trim().toLowerCase();
-  if (!from || from === "none") return undefined;
-  if (!/^[a-z0-9._+-]+@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(from)) {
-    throw new Error(`STEPHEN_MAIL_FROM must be an address such as hello@example.com, not "${from}"`);
+  return address(env, "STEPHEN_MAIL_FROM");
+}
+
+/** Who gets the firewall's alarms on a free stack: STEPHEN_ALARM_EMAIL. Unset or "none": nobody is mailed. */
+export function alarmEmail(env: Env = process.env): string | undefined {
+  return address(env, "STEPHEN_ALARM_EMAIL");
+}
+
+function address(env: Env, name: string): string | undefined {
+  const value = env[name]?.trim().toLowerCase();
+  if (!value || value === "none") return undefined;
+  if (!/^[a-z0-9._+-]+@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(value)) {
+    throw new Error(`${name} must be an address such as hello@example.com, not "${value}"`);
   }
-  return from;
+  return value;
 }
 
 /** Whether a free stack may reserve Lambdas for its API. scripts/app.sh says no in an account whose limit is too low. */
@@ -162,6 +173,7 @@ export function appConfig(
   s: SignUps = "closed",
   reserve = reserveApi(),
   from = mailFrom(),
+  alarms = alarmEmail(),
 ): AppConfig {
   const free = p === "free";
   return {
@@ -170,6 +182,7 @@ export function appConfig(
     plan: p,
     signUps: s,
     mailFrom: from,
+    alarmEmail: alarms,
     apiConcurrency: free && reserve ? 20 : undefined,
     logRetention: RetentionDays.THREE_MONTHS,
     apiThrottle: { rateLimit: 100, burstLimit: 200 },

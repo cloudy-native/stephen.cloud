@@ -99,7 +99,7 @@ A stack that strangers can sign up to (`STEPHEN_SIGNUPS=open`) needs limits that
 first, so that traffic without an account never reaches the database and one workspace can't keep it scaled up.
 
 - **A firewall, on a Free stack.** AWS WAF limits what each IP address can ask of CloudFront and of Cognito, and the API refuses
-  calls that go around CloudFront ([how](hosted.md#firewall)).
+  calls that go around CloudFront ([how](hosted.md#firewall)). An alarm goes off when an address gets close to a limit.
 - **Request size.** The API refuses a body over 512 KB (`MAX_BODY` in `services/api/src/main.rs`).
 - **Tokens are checked before they are looked up.** `/mcp` and `/oauth/token` refuse anything that isn't the right prefix and
   64 hex digits, so junk can't wake Aurora. On a Free stack a made-up token of the right shape can't either: the last 32
