@@ -97,19 +97,23 @@ To go back to Cognito's own sender, remove the setting and deploy.
 With `STEPHEN_GOOGLE_SECRET`, the sign-in screens have a **Continue with Google** button
 ([how it works](accounts.md#sign-in-with-google)). It isn't yet tried on real Cognito or with Google. To set it up:
 
-1. In Google Cloud, make an OAuth client of the type *Web application*, with the return address
-   `https://auth.app.stephen.cloud/oauth2/idpresponse`. On its consent screen, ask for `openid` and `email` alone, and publish the
-   app: while it is in testing, only the testers you list can sign in. Google shows Stephen's name and logo once `stephen.cloud`
-   is verified in Search Console and it has checked the branding, which needs the [privacy page](https://stephen.cloud/privacy/).
-2. Put its id and secret in Secrets Manager, in the hosted account and in us-east-1. Read them from a file, so that they stay out
-   of the shell's history, and delete the file afterwards:
+1. In the Google Cloud console, open [Google Auth Platform](https://console.cloud.google.com/auth/overview) and pick the project
+   beside the logo. **Get started** asks for the app name (`Stephen`), a support email and the audience (**External**).
+2. On **Branding**, fill in the home page (`https://stephen.cloud`), the privacy policy link (`https://stephen.cloud/privacy/`) and
+   the authorized domain (`stephen.cloud`). On **Data Access**, add only the scopes `openid` and `.../auth/userinfo.email`.
+3. On **Clients**, choose **Create client** and the application type **Web application**. Only then does the form show
+   **Authorized redirect URIs**: add `https://auth.app.stephen.cloud/oauth2/idpresponse`. Leave **Authorized JavaScript origins**
+   empty. Create it, and download the JSON at once: Google shows the secret only this time.
+4. On **Audience**, choose **Publish app**. Until then only the test users you list can sign in. Google may show a domain instead of
+   Stephen's name until **Verify branding** on the Branding page has passed.
+5. Put the client's id and secret in Secrets Manager, in the hosted account and in us-east-1, then delete the download:
 
    ```bash
-   # google.json: {"client_id": "….apps.googleusercontent.com", "client_secret": "…"}
-   aws secretsmanager create-secret --region us-east-1 --name stephen/google --secret-string file://google.json
+   jq -c '.web | {client_id, client_secret}' ~/Downloads/client_secret_*.json |
+     aws secretsmanager create-secret --region us-east-1 --name stephen/google --secret-string file:///dev/stdin
    ```
 
-3. Add `STEPHEN_GOOGLE_SECRET=stephen/google` to `infra/.env` and deploy. The first time, Cognito's new address can take an hour.
+6. Add `STEPHEN_GOOGLE_SECRET=stephen/google` to `infra/.env` and deploy. The first time, Cognito's new address can take an hour.
 
 To replace the client's secret, use `put-secret-value` and deploy again: `app.sh` passes the new version's id to CloudFormation,
 which wouldn't notice the change otherwise.
