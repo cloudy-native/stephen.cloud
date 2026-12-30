@@ -13,6 +13,8 @@
 .site.landing .hero h1 { font-size: clamp(38px, 5.45vw, 72px); font-weight: 750; text-align: center; }
 .hero h1 span { color: var(--accent); }
 .site.landing .hero > p { margin: 18px auto 0; max-width: 72ch; text-align: center; text-wrap: balance; font-size: clamp(18px, 1.6vw, 21px); }
+/* What to type, before anything else. Drawn by scripts/day.ts. */
+.site.landing .day img { width: min(100%, 860px); margin: 28px auto 0; border: 0; border-radius: 20px; }
 .morning { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 36px; }
 .briefing { display: flex; flex-direction: column; align-items: flex-start; padding: clamp(20px, 2.3vw, 30px); border-radius: 20px; text-decoration: none; }
 .briefing[data-tour="recent"] { color: #073f36; background: #b9efda; }
