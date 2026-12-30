@@ -34,6 +34,8 @@ export interface WebProps {
   liveOrigin: string;
   /** The bucket with tasks' files, which the app sends files to and shows pictures from. */
   filesOrigin: string;
+  /** Cognito's own address, where the app trades the code from a provider's sign-in for tokens. */
+  authDomain?: string;
   /** Sent with every call to the API, which refuses calls without it. Only a hosted stack has one. */
   edgeSecret?: string;
 }
@@ -45,14 +47,14 @@ export interface WebProps {
  * GitHub: Settings posts the one that makes a workspace's app (web/src/app/postForm.ts). Styles allow inline
  * because Solid's templates set style attributes.
  */
-export function contentSecurityPolicy(region: string, liveOrigin: string, filesOrigin: string): string {
+export function contentSecurityPolicy(region: string, liveOrigin: string, filesOrigin: string, authDomain?: string): string {
   return [
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${filesOrigin}`,
     "font-src 'self'",
-    `connect-src 'self' https://cognito-idp.${region}.amazonaws.com ${liveOrigin} ${filesOrigin}`,
+    `connect-src 'self' https://cognito-idp.${region}.amazonaws.com ${authDomain ? `https://${authDomain} ` : ""}${liveOrigin} ${filesOrigin}`,
     "manifest-src 'self'",
     "worker-src 'self'",
     "object-src 'none'",
@@ -110,7 +112,7 @@ export class Web extends Construct {
       responseHeadersPolicyName: `${cfg.name}-${region}-web`,
       comment: `${cfg.product} web headers (${cfg.name})`,
       securityHeadersBehavior: {
-        contentSecurityPolicy: { contentSecurityPolicy: contentSecurityPolicy(region, props.liveOrigin, props.filesOrigin), override: true },
+        contentSecurityPolicy: { contentSecurityPolicy: contentSecurityPolicy(region, props.liveOrigin, props.filesOrigin, props.authDomain), override: true },
         strictTransportSecurity: { accessControlMaxAge: Duration.days(365), includeSubdomains: true, override: true },
         contentTypeOptions: { override: true },
         frameOptions: { frameOption: HeadersFrameOption.DENY, override: true },
@@ -165,7 +167,7 @@ export class Web extends Construct {
    * Upload the built SPA (e.g. web/dist) plus `/config.json`, the runtime
    * config (Cognito ids) the SPA reads at startup, so one build fits any stack.
    */
-  deploySite(siteDir: string, runtimeConfig: Record<string, string>): void {
+  deploySite(siteDir: string, runtimeConfig: Record<string, string | string[] | undefined>): void {
     new BucketDeployment(this, "Deploy", {
       sources: [Source.asset(siteDir), Source.jsonData("config.json", runtimeConfig)],
       destinationBucket: this.bucket,

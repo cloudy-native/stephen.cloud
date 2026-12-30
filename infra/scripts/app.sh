@@ -12,6 +12,7 @@
 #   STEPHEN_ACCOUNT  the AWS account number to insist on (optional)
 #   STEPHEN_PASSKEY_DOMAIN  the domain passkeys belong to, if it is a parent of STEPHEN_DOMAIN: see docs/design/hosted.md
 #   STEPHEN_MAIL_FROM  the address account mail comes from, through SES: see docs/design/hosted.md
+#   STEPHEN_GOOGLE_SECRET  the secret with Google's OAuth client, for signing in with Google: see docs/design/hosted.md
 #   STEPHEN_PLAN     own (default), or free for the hosted app: see docs/design/hosted.md
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
@@ -82,6 +83,24 @@ live=
 unset PIVOT_DB_NAME PIVOT_DB_ADMIN
 db_names
 db=(--parameters "$stack:DatabaseName=${PIVOT_DB_NAME:-pivot}")
+
+# Signing in with Google. Naming the secret's version has CloudFormation notice a new one.
+google=${STEPHEN_GOOGLE_SECRET:-none}
+unset PIVOT_GOOGLE_SECRET_VERSION
+if [ "$google" != none ]; then
+  if [ "$plan" != free ] || [ -z "$domain" ] || [ "$domain" = none ]; then
+    echo "STEPHEN_GOOGLE_SECRET needs STEPHEN_PLAN=free and STEPHEN_DOMAIN: only the hosted app has sign-in with Google." >&2
+    exit 1
+  fi
+  secret=$(aws secretsmanager get-secret-value --region "$region" --secret-id "$google" --query "[VersionId, SecretString]" --output text)
+  read -r PIVOT_GOOGLE_SECRET_VERSION secret <<<"$(tr '\n' ' ' <<<"$secret")"
+  if [[ $secret != *'"client_id"'* || $secret != *'"client_secret"'* ]]; then
+    echo "The secret $google must be {\"client_id\": \"...\", \"client_secret\": \"...\"}, from the OAuth client in Google Cloud." >&2
+    exit 1
+  fi
+  unset secret
+  export PIVOT_GOOGLE_SECRET_VERSION
+fi
 
 if [ "$action" = diff ]; then exec bunx cdk diff "$stack" "$@"; fi
 
@@ -184,6 +203,14 @@ if [ -z "$domain" ]; then exec bunx cdk deploy "$stack" "${db[@]}" "$@"; fi
 
 cert_stack="$stack-$region-Cert"
 bunx cdk deploy "$cert_stack" --parameters "HostedZoneId=$zone"
-cert=$(aws cloudformation describe-stacks --region us-east-1 --stack-name "$cert_stack" \
-  --query "Stacks[0].Outputs[?OutputKey=='CertificateArn'].OutputValue" --output text)
-exec bunx cdk deploy "$stack" "${db[@]}" --parameters "HostedZoneId=$zone" --parameters "CertificateArn=$cert" "$@"
+cert_arn() {
+  aws cloudformation describe-stacks --region us-east-1 --stack-name "$cert_stack" \
+    --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
+}
+cert=$(cert_arn CertificateArn)
+certs=(--parameters "CertificateArn=$cert")
+if [ "$google" != none ]; then
+  cert=$(cert_arn AuthCertificateArn)
+  certs+=(--parameters "AuthCertificateArn=$cert")
+fi
+exec bunx cdk deploy "$stack" "${db[@]}" --parameters "HostedZoneId=$zone" "${certs[@]}" "$@"

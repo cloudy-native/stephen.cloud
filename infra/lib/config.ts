@@ -63,6 +63,8 @@ export interface AppConfig {
   signUps: SignUps;
   /** Cognito's mail comes from this address, through SES; unset: from Cognito's own, about 50 a day. */
   mailFrom?: string;
+  /** Sign in with Google. Only a hosted stack has it. */
+  google?: GoogleClient;
   /** At most this many API Lambdas at once (each makes Data API calls); unset: the account's pool, or its limit is too low. */
   apiConcurrency?: number;
   /** HTTP API default-route throttle: caps runaway cost and abuse. */
@@ -149,6 +151,26 @@ export function mailFrom(env: Env = process.env): string | undefined {
   return from;
 }
 
+/** The secret in AWS Secrets Manager with the OAuth client that Google gave us: `{"client_id": …, "client_secret": …}`. */
+export interface GoogleClient {
+  secret: string;
+  /** The version to deploy. Without it CloudFormation wouldn't notice that the secret changed. scripts/app.sh finds it. */
+  version?: string;
+}
+
+/** Sign in with Google: STEPHEN_GOOGLE_SECRET names the secret. Unset or "none": email and passkeys alone. */
+export function googleClient(env: Env = process.env): GoogleClient | undefined {
+  const secret = env.STEPHEN_GOOGLE_SECRET?.trim();
+  if (!secret || secret === "none") return undefined;
+  if (!/^[A-Za-z0-9/_+=.@-]+$/.test(secret)) {
+    throw new Error(`STEPHEN_GOOGLE_SECRET must be the name of a secret in Secrets Manager, not "${secret}"`);
+  }
+  return { secret, version: env.PIVOT_GOOGLE_SECRET_VERSION || undefined };
+}
+
+/** Cognito's own address, where people come back from a provider. Only a stack with provider sign-in has one. */
+export const authDomain = (app: string): string => `auth.${app}`;
+
 /** Whether a free stack may reserve Lambdas for its API. scripts/app.sh says no in an account whose limit is too low. */
 export function reserveApi(env: Env = process.env): boolean {
   return env.PIVOT_API_RESERVE !== "none";
@@ -162,6 +184,7 @@ export function appConfig(
   s: SignUps = "closed",
   reserve = reserveApi(),
   from = mailFrom(),
+  google = googleClient(),
 ): AppConfig {
   const free = p === "free";
   return {
@@ -170,6 +193,7 @@ export function appConfig(
     plan: p,
     signUps: s,
     mailFrom: from,
+    google,
     apiConcurrency: free && reserve ? 20 : undefined,
     logRetention: RetentionDays.THREE_MONTHS,
     apiThrottle: { rateLimit: 100, burstLimit: 200 },

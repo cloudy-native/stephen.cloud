@@ -6,12 +6,14 @@ import {
   resendSignUpCode,
   resetPassword,
   signIn,
+  signInWithRedirect,
   signUp,
   type SignInOutput,
 } from "aws-amplify/auth";
-import { createSignal, Match, Switch } from "solid-js";
+import { createSignal, Match, Show, Switch, untrack } from "solid-js";
 import { PRIVACY_URL } from "../links";
-import { Card, Field } from "./ui";
+import { refusal, rememberPage } from "./google";
+import { Card, errorText, Field } from "./ui";
 
 type Screen = "signIn" | "passkey" | "signUp" | "confirmSignUp" | "forgot" | "reset" | "totp" | "newPassword";
 
@@ -21,10 +23,12 @@ const PASSWORD_HINT = "12+ characters with upper, lower and a digit.";
  * Signed-out flows against the Cognito API (no hosted UI). On success Amplify
  * emits `signedIn` on the auth Hub and App switches to the signed-in view.
  */
-export function AuthScreens(props: { signUpsClosed: boolean }) {
+export function AuthScreens(props: { signUpsClosed: boolean; google: boolean; problem?: string }) {
   const [screen, setScreen] = createSignal<Screen>("signIn");
-  const [notice, setNotice] = createSignal<string>();
+  const [notice, setNotice] = createSignal<string | undefined>(untrack(() => props.problem));
   const [email, setEmail] = createSignal("");
+  /** Google writes addresses in small letters, and to Cognito Ann@ and ann@ are two people. */
+  const address = () => (props.google ? email().trim().toLowerCase() : email());
   const [password, setPassword] = createSignal("");
   const [code, setCode] = createSignal("");
 
@@ -39,6 +43,24 @@ export function AuthScreens(props: { signUpsClosed: boolean }) {
     </button>
   );
 
+  const google = () => (
+    <Show when={props.google}>
+      <button
+        type="button"
+        class="google"
+        onClick={() => {
+          rememberPage();
+          // Ask which account each time: Google would otherwise take the last one without a word.
+          signInWithRedirect({ provider: "Google", options: { prompt: "SELECT_ACCOUNT" } }).catch((e) => setNotice(errorText(e)));
+        }}
+      >
+        <GoogleMark />
+        Continue with Google
+      </button>
+      <p class="or">or</p>
+    </Show>
+  );
+
   /** Route the next sign-in step. DONE needs nothing: the Hub event takes over. */
   const handle = async ({ nextStep }: SignInOutput) => {
     switch (nextStep.signInStep) {
@@ -50,7 +72,7 @@ export function AuthScreens(props: { signUpsClosed: boolean }) {
         setPassword("");
         return go("newPassword", `Welcome. Choose a password of your own. ${PASSWORD_HINT}`);
       case "CONFIRM_SIGN_UP":
-        await resendSignUpCode({ username: email() });
+        await resendSignUpCode({ username: address() });
         return go("confirmSignUp", "Verify your email first. We sent a new code.");
       case "RESET_PASSWORD":
         return go("forgot", "Reset your password to continue.");
@@ -68,7 +90,7 @@ export function AuthScreens(props: { signUpsClosed: boolean }) {
           title="Sign in"
           submit="Sign in"
           notice={notice()}
-          onSubmit={async () => handle(await signIn({ username: email(), password: password() }))}
+          onSubmit={async () => handle(await signIn({ username: address(), password: password() }))}
           footer={
             <>
               {link("Use a passkey", "passkey")}
@@ -77,6 +99,7 @@ export function AuthScreens(props: { signUpsClosed: boolean }) {
             </>
           }
         >
+          {google()}
           <Field label="Email" type="email" value={email()} onChange={setEmail} autocomplete="username webauthn" />
           <Field label="Password" type="password" value={password()} onChange={setPassword} autocomplete="current-password" />
         </Card>
@@ -90,7 +113,7 @@ export function AuthScreens(props: { signUpsClosed: boolean }) {
           onSubmit={async () =>
             handle(
               await signIn({
-                username: email(),
+                username: address(),
                 options: { authFlowType: "USER_AUTH", preferredChallenge: "WEB_AUTHN" },
               }),
             )
@@ -142,19 +165,22 @@ export function AuthScreens(props: { signUpsClosed: boolean }) {
         <Card
           title="Create account"
           submit="Create account"
-          notice={PASSWORD_HINT}
           onSubmit={async () => {
             await signUp({
-              username: email(),
+              username: address(),
               password: password(),
-              options: { userAttributes: { email: email() }, autoSignIn: true },
+              options: { userAttributes: { email: address() }, autoSignIn: true },
+            }).catch((e) => {
+              throw new Error(refusal(errorText(e)) ?? errorText(e));
             });
-            go("confirmSignUp", `We emailed a code to ${email()}.`);
+            go("confirmSignUp", `We emailed a code to ${address()}.`);
           }}
           footer={link("Have an account? Sign in", "signIn")}
         >
+          {google()}
           <Field label="Email" type="email" value={email()} onChange={setEmail} autocomplete="username" />
           <Field label="Password" type="password" value={password()} onChange={setPassword} autocomplete="new-password" />
+          <p class="notice">{PASSWORD_HINT}</p>
           <p class="notice">
             <a href={PRIVACY_URL} target="_blank" rel="noopener">
               Privacy: what Stephen stores
@@ -169,7 +195,7 @@ export function AuthScreens(props: { signUpsClosed: boolean }) {
           submit="Verify"
           notice={notice()}
           onSubmit={async () => {
-            const { nextStep } = await confirmSignUp({ username: email(), confirmationCode: code().trim() });
+            const { nextStep } = await confirmSignUp({ username: address(), confirmationCode: code().trim() });
             if (nextStep.signUpStep === "COMPLETE_AUTO_SIGN_IN") return handle(await autoSignIn());
             go("signIn", "Email verified. Sign in.");
           }}
@@ -178,7 +204,7 @@ export function AuthScreens(props: { signUpsClosed: boolean }) {
               <button
                 type="button"
                 class="link"
-                onClick={() => resendSignUpCode({ username: email() }).then(() => setNotice("New code sent."))}
+                onClick={() => resendSignUpCode({ username: address() }).then(() => setNotice("New code sent."))}
               >
                 Resend code
               </button>
@@ -196,8 +222,8 @@ export function AuthScreens(props: { signUpsClosed: boolean }) {
           submit="Send code"
           notice={notice()}
           onSubmit={async () => {
-            await resetPassword({ username: email() });
-            go("reset", `If ${email()} has an account, we emailed it a code.`);
+            await resetPassword({ username: address() });
+            go("reset", `If ${address()} has an account, we emailed it a code.`);
           }}
           footer={link("Back", "signIn")}
         >
@@ -211,7 +237,7 @@ export function AuthScreens(props: { signUpsClosed: boolean }) {
           submit="Reset password"
           notice={notice() ?? PASSWORD_HINT}
           onSubmit={async () => {
-            await confirmResetPassword({ username: email(), confirmationCode: code().trim(), newPassword: password() });
+            await confirmResetPassword({ username: address(), confirmationCode: code().trim(), newPassword: password() });
             setPassword("");
             go("signIn", "Password changed. Sign in.");
           }}
@@ -222,5 +248,17 @@ export function AuthScreens(props: { signUpsClosed: boolean }) {
         </Card>
       </Match>
     </Switch>
+  );
+}
+
+/** Google's own mark, in its colours, as its branding rules ask. */
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
   );
 }

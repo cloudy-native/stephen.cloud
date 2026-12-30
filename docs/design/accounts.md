@@ -12,7 +12,7 @@
 | GitHub, with news | a signature made with the webhook secret | the API Lambda | `/hooks/github` |
 
 Stephen is its own OAuth 2.1 server for `/mcp` (`services/api/src/oauth.rs`), because Cognito has no dynamic client
-registration and claude.ai needs it. People still sign in with Cognito.
+registration and claude.ai needs it. People still sign in with Cognito, on [the hosted app](hosted.md) also [with Google](#sign-in-with-google).
 
 1. The client finds the endpoints under `/.well-known/` and registers at `/oauth/register`. Nothing is stored: the client id
    is the registration itself, encoded.
@@ -32,7 +32,8 @@ revoked in the same place. Only SHA-256 hashes of tokens are stored.
 `app.sh` refuses without `STEPHEN_PLAN=free`.
 
 The browser signs up with Cognito directly, not through the API, so the switch is in Cognito: closed, the user pool has
-`AllowAdminCreateUserOnly` and refuses `SignUp` from any client. That is the only way in from outside. Passkeys are added
+`AllowAdminCreateUserOnly` and refuses `SignUp` from any client. That is the only way in from outside, except for [Google](#sign-in-with-google) on the
+hosted app, where a Lambda refuses new accounts while sign-ups are closed. Passkeys are added
 to an account that is signed in, codes by email only confirm an address or reset a password, and OAuth sign-in for agents
 starts from a signed-in person. `/config.json` carries the setting too, but only so that the sign-up screen can say that new
 accounts are closed.
@@ -43,6 +44,40 @@ there, so an invited person can also take over a [released](../../README.md#comm
 
 Closing changes nothing for accounts that exist, workspaces included. An account that signed up while it was open and hasn't
 entered its code yet can still do so.
+
+## Sign in with Google
+
+Only [the hosted app](hosted.md#google) has it. `/config.json` then names Cognito's own address and the providers, and the sign-in
+and sign-up screens show **Continue with Google** (`web/src/auth/google.ts`, `web/src/boot.tsx`).
+
+1. The app remembers the page it is on, in this tab, and goes to Cognito's `/oauth2/authorize`, which passes on to Google. It
+   asks for the email address and nothing else, and has Google ask which account to use.
+2. Google sends the person back to Cognito, and Cognito to `/oauth/callback`, a page of the app, with a one-time code.
+3. Amplify trades the code for the usual tokens (PKCE S256). From here on, the API can't tell the account from another: the same
+   ID token, the same `sub`, a workspace of its own.
+4. The app goes on to the page it remembered. So an agent's sign-in that started at `/oauth/authorize` ends there.
+
+Signing out goes through Cognito's `/logout` and back by `/oauth/signed-out`, because Cognito keeps a session of its own.
+
+Cognito has no passwords, passkeys or authenticator codes for these accounts, so **Settings → Security** says that Google looks after
+them.
+
+### One address, one account
+
+Nothing links accounts silently: it would let whoever controls one way in reach a workspace made with the other. Before
+Cognito makes an account, it asks a Lambda (`services/signup`), which refuses it with an error. The app knows the refusals by
+their words and shows its own text, never what is in the address bar.
+
+| The new account | Is refused if |
+| --- | --- |
+| From Google | Google hasn't verified the address; the address has an account; or sign-ups are closed |
+| By email or by invitation | the address has an account with Google; or it has capitals, because this user pool would take Ann@ and ann@ for two people. The app writes addresses in small letters by itself |
+
+A sign-up by email that nobody finished with its code doesn't count as an account, or anyone could keep a stranger out with
+their address. A new account from Google replaces it.
+
+If the Lambda fails, no account is made. Signing in to an account that exists doesn't use it. It looks addresses up in Cognito, whose
+list can lag by a moment, so two sign-ups for one address at the same instant could both pass. Each would have its own workspace.
 
 ## Passkeys
 
@@ -72,7 +107,8 @@ token, never from the request, and goes in this order:
    runs as the owner role (`services/db/src/account.rs`). It leaves no history entry, because there is no history left.
 4. **Open tabs are told and disconnected**, and the workspace's other rows go from the table: connections, devices,
    GitHub's marks and the version. A tab that gets the 410 signs itself out (`web/src/auth/deleted.ts`).
-5. **The Cognito user** goes last (`AdminDeleteUser`, the one Cognito call the API may make). If a step fails, the account opens
+5. **The Cognito user** goes last (`AdminDeleteUser`, the one Cognito call the API may make). Someone from Google still finds
+   Stephen listed in their Google account, and can remove it there. If a step fails, the account opens
    again and the person can try again; every step can be done twice.
 
 What stays for a while:

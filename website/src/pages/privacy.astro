@@ -15,7 +15,7 @@ import { REPO_URL } from "../../../site";
 
   <h2>What is stored</h2>
   <ul>
-    <li><b>Your account:</b> your email address, a password that Amazon Cognito keeps, and any passkey or authenticator app you add.</li>
+    <li><b>Your account:</b> your email address, a password that Amazon Cognito keeps, and any passkey or authenticator app you add. If you sign in with Google, Stephen gets your email address and Google's number for your account, and no password.</li>
     <li><b>Your work:</b> the projects, tasks, notes, links and files that you and your agents put in, what your agents report about their sessions, and a history of who changed what.</li>
     <li><b>Your preferences:</b> how you work, your priorities and your time zone.</li>
     <li><b>Keys:</b> only a fingerprint (a SHA-256 hash) of agent tokens and share links. The token for a Jira connection and the keys of a GitHub connection are encrypted. The token for a one-time GitHub or Linear import isn't stored.</li>
@@ -35,6 +35,7 @@ import { REPO_URL } from "../../../site";
   <ul>
     <li><b>AWS</b> stores and runs all of it.</li>
     <li><b>Notifications</b> go through your browser maker's service (Google, Apple, Mozilla or Microsoft). They are encrypted for your browser, so that service can't read them.</li>
+    <li><b>Google</b> learns that you sign in to Stephen, only if you choose to sign in with Google.</li>
     <li><b>GitHub, Jira and Linear</b> are only asked for data, and only if you connect them.</li>
     <li><b>No AI:</b> Stephen runs none and sends your work to no model provider. The agents you connect read it, and pass it to theirs.</li>
   </ul>

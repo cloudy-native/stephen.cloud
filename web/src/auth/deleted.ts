@@ -1,3 +1,5 @@
+import { forget } from "../data/push";
+
 /** Says so once on the sign-in screen, which comes after the page has started over. */
 const KEY = "stephen.deleted";
 
@@ -10,6 +12,8 @@ export async function signedOutByDeletion(): Promise<void> {
   sessionStorage.setItem(KEY, "1");
   // Here, not at the top: Settings uses this, and the app without sign-in never loads Amplify.
   const { signOut } = await import("aws-amplify/auth");
+  // Signing out can leave the page at once.
+  await forget().catch(() => {});
   await signOut();
 }
 
