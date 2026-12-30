@@ -3,6 +3,10 @@
 What changed in each version of Pivot, newest first. Published at [pivot.dinsor.org/releases](https://pivot.dinsor.org/releases/).
 New versions are added by [scripts/release.ts](scripts/release.ts) from the "Release notes" section of merged pull requests.
 
+## 1.12.0 (2026-12-30)
+
+- The home page and the first docs page show what to type in your agent through the day.
+
 ## 1.11.0 (2026-12-29)
 
 - Delete your account and all its data in Settings.
