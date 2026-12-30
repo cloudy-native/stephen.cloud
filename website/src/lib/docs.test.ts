@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { TASKS } from "../../scripts/case-tasks";
 import { CASES, file, pictures } from "../../scripts/cases";
+import * as day from "../../scripts/day";
 import { DOCS, renderDoc, siteLink, slug, svgSize } from "./docs";
 import { MOVED } from "./moved";
 
@@ -67,6 +68,15 @@ describe("docs pages", () => {
       const list = after.slice(after.indexOf("<ol>"), after.indexOf("</ol>"));
       expect([...list.matchAll(/<li><b class="who (\w+)">/g)].map((m) => m[1])).toEqual(steps.map((s) => s.who));
       for (const g of TASKS[name] ?? []) expect(g.step).toBeLessThanOrEqual(steps.length);
+    }
+  });
+  test("the drawing of what to type is up to date, and is on the first docs page and the home page", () => {
+    const home = readFileSync("src/pages/index.astro", "utf8");
+    for (const [name, svg] of day.pictures()) {
+      expect(readFileSync(day.file(name), "utf8"), `run "bun scripts/day.ts" in website/`).toBe(svg);
+      expect(renderDoc("guide.md").html).toContain(`/docs/images/${name}.svg`);
+      const [w, h] = svgSize(svg);
+      expect(home).toContain(`/docs/images/${name}.svg" width="${w}" height="${h}"`);
     }
   });
   test("a picture for phones has a size of its own", () => {

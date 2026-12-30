@@ -1,5 +1,12 @@
 # Using Stephen
 
+<picture>
+<source media="(max-width: 640px)" srcset="images/day-phone.svg">
+<img src="images/day.svg" width="760" alt="Type this in your agent. Every day: run standup first thing, then plan my day, clear my queue at a break, and wrap up before you stop. Every week: weekly review. For a milestone: are we on track?">
+</picture>
+
+Each of these runs a [Stephen skill](skills.md). [Install the skills](agents.md#install-the-skills) once, and your agent knows them.
+
 What Stephen is made of, and the screen you start on. The pictures show the demo workspace. To set Stephen up, see
 [Install Stephen](install.md).
 

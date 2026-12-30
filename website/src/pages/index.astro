@@ -85,6 +85,10 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
   <header class="hero">
     <h1>Deliberate. Organized. Tenacious.<br /><span>Pick three.</span></h1>
     <p>The operating system for winning at agentic coding.</p>
+    <picture class="day">
+      <source media="(max-width: 640px)" srcset="/docs/images/day-phone.svg" width="360" height="628" />
+      <img src="/docs/images/day.svg" width="760" height="436" alt="Type this in your agent. Every day: run standup first thing, then plan my day, clear my queue at a break, and wrap up before you stop. Every week: weekly review. For a milestone: are we on track?" />
+    </picture>
     <div class="morning">
       {MORNING.map(({ question, answer, action, spot, icon }) => (
         <a class="briefing" href="#project-tour" data-tour={spot}>
