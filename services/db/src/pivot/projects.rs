@@ -276,7 +276,7 @@ pub async fn update_track(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Result<
 }
 
 /// A project's brief for an agent: what it is, stage, rules, places,
-/// milestones, tracks, where the last session stopped, what needs the human,
+/// milestones, tracks, labels in use (most used first), where the last session stopped, what needs the human,
 /// what they answered, what is in Doing and the next ready work.
 pub async fn brief(db: &Db, ctx: Ctx, project: Uuid) -> Result<Value> {
     in_ws!(db, ctx, |tx| async {
@@ -292,6 +292,9 @@ pub async fn brief(db: &Db, ctx: Ctx, project: Uuid) -> Result<Value> {
                      FROM milestones m WHERE m.project_id = p.id AND m.state = 'open'), '[]'),
                    'tracks', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name) ORDER BY t.ord)
                      FROM tracks t WHERE t.project_id = p.id AND t.state = 'active'), '[]'),
+                   'labels', COALESCE((SELECT jsonb_agg(n.l ORDER BY n.uses DESC, n.l)
+                     FROM (SELECT l, count(*) AS uses FROM issues i, unnest(i.labels) l WHERE i.project_id = p.id
+                       GROUP BY l ORDER BY uses DESC, l LIMIT 50) n), '[]'),
                    'lastSession', (SELECT jsonb_build_object('agent', s.agent, 'model', s.model, 'branch', s.branch,
                        'device', s.device, 'endedAt', iso(s.ended_at), 'summary', left(s.summary, 2000))
                      FROM sessions s WHERE s.project_id = p.id AND s.ended_at IS NOT NULL AND s.summary <> ''

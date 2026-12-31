@@ -193,6 +193,26 @@ async fn standup_stays_small_and_search_says_what_it_left_out() {
     assert!(status.is_success());
     let s = call!(c, token, sid, "search", { "text": "faster audio" });
     assert_eq!(s["total"], 1, "a label is searched too: {s}");
+    // Exact, in any case, where words also match text.
+    let s = call!(c, token, sid, "search", { "label": "audio", "project": "TIDE" });
+    assert_eq!(keys(&s["items"]), [key.as_str().unwrap()]);
+    assert_eq!(s["items"][0]["labels"], json!(["Audio"]));
+    let s = call!(c, token, sid, "search", { "label": "aud" });
+    assert_eq!(s["total"], 0, "{s}");
+    call!(c, token, sid, "update", { "task": key, "priority": "lowest" });
+    let s = call!(c, token, sid, "search", { "label": "Audio", "priority": "lowest" });
+    assert_eq!(s["total"], 1, "{s}");
+    let s = call!(c, token, sid, "search", { "label": "Audio", "priority": "high" });
+    assert_eq!(s["total"], 0, "{s}");
+    // Check-in lists the labels in use, the most used first.
+    let one = call!(c, token, sid, "capture", { "project": "BOOK", "text": "One", "labels": ["zz-print", "aa-rare"] });
+    call!(c, token, sid, "capture", { "project": "BOOK", "text": "Two", "labels": ["zz-print"] });
+    assert_eq!(one["labels"], json!(["zz-print", "aa-rare"]));
+    let b = call!(c, token, sid, "checkin", { "project": "BOOK" });
+    let at = |l: &str| b["labels"].as_array().unwrap().iter().position(|x| x == l);
+    assert!(at("zz-print").unwrap() < at("aa-rare").unwrap(), "{b}");
+    assert_eq!(at("Audio"), None);
+
     let s = call!(c, token, sid, "search", { "text": "zebra wavetables" });
     assert_eq!((&s["items"], &s["total"]), (&json!([]), &json!(0)));
 }
