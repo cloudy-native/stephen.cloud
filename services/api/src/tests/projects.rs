@@ -209,3 +209,40 @@ async fn project_lifecycle_and_places() {
         StatusCode::NO_CONTENT
     );
 }
+
+#[tokio::test]
+async fn agents_rename_close_and_supersede_tracks() {
+    let Some((c, token, sid)) = mcp_client().await else {
+        return;
+    };
+    for name in ["Old way", "New way"] {
+        call!(c, token, sid, "track_add", { "project": "TIDE", "name": name, "description": "Why" });
+    }
+    let t = call!(c, token, sid, "track_update", { "project": "TIDE", "track": "old WAY", "name": "First way" });
+    assert_eq!(
+        (&t["name"], &t["description"], &t["state"]),
+        (&json!("First way"), &json!("Why"), &json!("active"))
+    );
+    let new = call!(c, token, sid, "track_update", { "project": "TIDE", "track": "New way", "description": "" });
+    assert_eq!(new["description"], "");
+    let t = call!(c, token, sid, "track_update", { "project": "TIDE", "track": "First way", "supersededBy": "New way" });
+    assert_eq!(
+        (&t["state"], &t["supersededBy"]),
+        (&json!("superseded"), &new["id"])
+    );
+    let t = call!(c, token, sid, "track_update", { "project": "TIDE", "track": "First way", "state": "active" });
+    assert_eq!(
+        (&t["state"], &t["supersededBy"]),
+        (&json!("active"), &Value::Null)
+    );
+    for bad in [
+        json!({ "project": "TIDE", "track": "First way" }),
+        json!({ "project": "TIDE", "track": "Nowhere", "name": "x" }),
+        json!({ "project": "TIDE", "track": "First way", "supersededBy": "First way" }),
+        json!({ "project": "TIDE", "track": "First way", "supersededBy": "Nowhere" }),
+        json!({ "project": "TIDE", "track": "First way", "state": "done", "supersededBy": "New way" }),
+    ] {
+        let (err, m) = tool(&c.app, &token, &sid, "track_update", bad.clone()).await;
+        assert!(err, "{bad}: {m}");
+    }
+}

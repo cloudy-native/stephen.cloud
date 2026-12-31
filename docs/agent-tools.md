@@ -35,7 +35,7 @@ app, for a message to you or a pull request description.
 | `plan_day` ✎ | Read today's Must and Stretch with carry-over counts and related work, or change them. See [Change the day's plan](#change-the-days-plan). |
 | `project_stage` ✎ | Spark, exploring, building, shipped, paused (wake date or note), abandoned (note), retired. |
 | `project_update` ✎ | Name, badge, colour, brief, rules, idle window. |
-| `track_add` ✎ | Add a track. |
+| `track_add` ✎ / `track_update` ✎ | Add a track, or rename it, describe it or change its `state`: active, done, dropped or superseded. `supersededBy` names the track that replaces it. Its tasks stay in it. |
 | `milestone_add` ✎ / `milestone_update` ✎ | Add a milestone with what done looks like and an optional date, or change those, rename it, or close it (`state`: done or dropped), which returns the `openTasks` left in it and its `artifacts`. An unknown name is refused, with the names there are. When `capture` or `update` makes a milestone because the name is new, the reply says so (`newMilestone`). |
 | `place_add` ✎ / `place_remove` ✎ | Record or remove where the work lives (local folder per device, git remote, synced folder, cloud, site, app). |
 | `artifact` ✎ / `artifact_remove` ✎ | Record or remove an output worth finding again (build, release, doc, video, site, dataset, model). It goes under its task's milestone unless you name another. |
