@@ -778,3 +778,55 @@ async fn related_work_fast_follow_is_optional_and_reversible() {
         json!([])
     );
 }
+
+#[tokio::test]
+async fn agents_set_labels_clear_text_and_move_tasks() {
+    let Some((c, token, sid)) = mcp_client().await else {
+        return;
+    };
+    let call = async |name: &str, args: Value| tool(&c.app, &token, &sid, name, args).await;
+    let (err, t) = call(
+        "capture",
+        json!({ "project": "TIDE", "text": "Label me", "description": "Old text",
+            "labels": ["mac", " installer "], "track": "Packaging", "milestone": "2.0.0" }),
+    )
+    .await;
+    assert!(!err, "{t}");
+    assert_eq!(t["labels"], json!(["mac", "installer"]));
+    let key = t["key"].clone();
+    let get = async || call("get", json!({ "task": key })).await.1;
+    let before = get().await;
+    assert_eq!(before["labels"], json!(["mac", "installer"]));
+
+    // Left out, labels and text stay; given, the list replaces them.
+    call("update", json!({ "task": key, "priority": "high" })).await;
+    let d = get().await;
+    assert_eq!(d["labels"], json!(["mac", "installer"]));
+    assert_eq!(d["description"], "Old text");
+    call("update", json!({ "task": key, "labels": ["windows"] })).await;
+    assert_eq!(get().await["labels"], json!(["windows"]));
+    let (err, m) = call("update", json!({ "task": key, "labels": "mac" })).await;
+    assert!(err, "{m}");
+    call(
+        "update",
+        json!({ "task": key, "labels": [], "description": "" }),
+    )
+    .await;
+    let d = get().await;
+    assert_eq!((&d["labels"], &d["description"]), (&json!([]), &json!("")));
+
+    // Naming its own project changes nothing; another one drops the old track and milestone.
+    call("update", json!({ "task": key, "project": "TIDE" })).await;
+    assert_eq!(get().await["trackId"], before["trackId"]);
+    let (err, m) = call(
+        "update",
+        json!({ "task": key, "project": "BOOK", "track": "Moved here" }),
+    )
+    .await;
+    assert!(!err, "{m}");
+    let d = get().await;
+    assert_eq!(d["key"], key);
+    assert_ne!(d["projectId"], before["projectId"]);
+    assert!(d["trackId"].is_string() && d["trackId"] != before["trackId"]);
+    assert_eq!(d["milestoneId"], Value::Null);
+}
