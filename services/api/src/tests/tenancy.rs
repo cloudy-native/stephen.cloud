@@ -695,6 +695,10 @@ async fn mcp_gives_nothing_across_workspaces() {
         ("project_stage", json!({ "project": KEY, "stage": "spark" })),
         ("project_update", json!({ "project": KEY, "name": "x" })),
         ("track_add", json!({ "project": KEY, "name": "x" })),
+        (
+            "track_update",
+            json!({ "project": KEY, "track": "x", "name": "y" }),
+        ),
         ("milestone_add", json!({ "project": KEY, "name": "x" })),
         (
             "milestone_update",

@@ -446,6 +446,7 @@ tools! {
     "project_stage" => projects::{project_stage_tool, project_stage},
     "project_update" => projects::{project_update_tool, project_update},
     "track_add" => projects::{track_add_tool, track_add},
+    "track_update" => projects::{track_update_tool, track_update},
     "milestone_add" => milestones::{milestone_add_tool, milestone_add},
     "milestone_update" => milestones::{milestone_update_tool, milestone_update},
     "search" => tasks::{search_tool, search},

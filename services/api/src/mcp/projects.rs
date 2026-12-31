@@ -96,6 +96,64 @@ pub async fn track_add(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
     .await
 }
 
+pub fn track_update_tool() -> Value {
+    tool(
+        "track_update",
+        "Update track",
+        "Rename or describe a track, or change its state: active, done, dropped, or superseded by another track. Its tasks stay in it. Closing one is the human's call: ask first.",
+        json!({
+            "project": project_arg(),
+            "track": s("Its name now"),
+            "name": s("New name"),
+            "description": s("Markdown; empty to clear"),
+            "state": { "type": "string", "enum": ["active", "done", "dropped", "superseded"] },
+            "supersededBy": s("Name of the track in the same project that replaces it; sets the state too"),
+        }),
+        &["project", "track"],
+        false,
+    )
+}
+
+pub async fn track_update(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
+    let db = &app.db;
+    let ctx = call.ctx;
+    let project = project_of(app, call, a).await?;
+    let id = pivot::resolve_track(db, ctx, project, need(a, "track")?, false).await?;
+    let mut p = Map::new();
+    for k in ["name", "state"] {
+        if let Some(v) = arg(a, k) {
+            p.insert(k.into(), json!(v));
+        }
+    }
+    if let Some(d) = a.get("description").and_then(Value::as_str) {
+        p.insert("description".into(), json!(d.trim()));
+    }
+    let superseded = p.get("state").is_none_or(|s| s == "superseded");
+    if let Some(by) = arg(a, "supersededBy") {
+        if !superseded {
+            return Err(Error::BadRequest(
+                "a track with supersededBy has the state superseded".into(),
+            ));
+        }
+        let by = pivot::resolve_track(db, ctx, project, by, false).await?;
+        if by == id {
+            return Err(Error::BadRequest(
+                "supersededBy must be another track".into(),
+            ));
+        }
+        p.insert("state".into(), json!("superseded"));
+        p.insert("supersededBy".into(), json!(by));
+    } else if !superseded {
+        p.insert("supersededBy".into(), Value::Null);
+    }
+    if p.is_empty() {
+        return Err(Error::BadRequest(
+            "say what to change: name, description, state or supersededBy".into(),
+        ));
+    }
+    pivot::update_track(db, ctx, id, &Value::Object(p)).await
+}
+
 pub fn projects_tool() -> Value {
     tool(
         "projects",
