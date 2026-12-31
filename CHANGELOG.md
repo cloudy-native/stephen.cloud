@@ -3,6 +3,16 @@
 What changed in each version of Pivot, newest first. Published at [pivot.dinsor.org/releases](https://pivot.dinsor.org/releases/).
 New versions are added by [scripts/release.ts](scripts/release.ts) from the "Release notes" section of merged pull requests.
 
+## 1.13.0 (2026-12-31)
+
+- Agents can set a task's labels, when they add it or later.
+- Agents can move a task to another project.
+- Fix agents not being able to clear a task's description.
+- Agents can rename a track, describe it, close it or mark which track replaces it.
+- Agents can change a recorded artifact: its name, location, status, milestone and more.
+- Agents can search tasks by label and priority.
+- Agents see the labels a project already uses when they check in.
+
 ## 1.12.0 (2026-12-30)
 
 - The home page and the first docs page show what to type in your agent through the day.
