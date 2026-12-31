@@ -23,7 +23,7 @@ its claims, log and `wrap_up` stay in one session, and two chats, or a chat and 
 The id counts only for the member whose token sent it. The session that each new connection opens stays empty if the chat
 already has one. Clients that name no chat go by the connection.
 
-`capture` can set the priority, Done-when checks, links and blockers of a new task in the same call. They are saved in one
+`capture` can set the priority, labels, Done-when checks, links and blockers of a new task in the same call. They are saved in one
 transaction, so a bad link or blocker leaves no half-filed task.
 
 Each task and project in a tool's reply gets a `url`, its [address in the app](app.md#addresses-in-the-app). One pass over the

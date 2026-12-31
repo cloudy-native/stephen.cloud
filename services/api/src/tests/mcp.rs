@@ -31,6 +31,9 @@ async fn mcp_errors_are_plain() {
         json!({ "text": "x", "project": "TIDE", "links": ["https://example.com/ok", "x".repeat(2001)] }),
         json!({ "text": "x", "project": "TIDE", "priority": "urgent" }),
         json!({ "text": "x", "kind": "spark", "priority": "high" }),
+        json!({ "text": "x", "kind": "spark", "labels": ["mac"] }),
+        json!({ "text": "x", "project": "TIDE", "labels": "mac" }),
+        json!({ "text": "x", "project": "TIDE", "labels": ["y".repeat(51)] }),
     ] {
         let (err, m) = call("capture", bad.clone()).await;
         assert!(err, "{bad}: {m}");

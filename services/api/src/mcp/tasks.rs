@@ -1,6 +1,10 @@
 //! Tools for one task at a time, and search.
 use super::*;
 
+fn labels_arg(description: &str) -> Value {
+    json!({ "type": "array", "items": { "type": "string", "maxLength": 50 }, "maxItems": 20, "description": description })
+}
+
 pub fn capture_tool() -> Value {
     tool(
         "capture",
@@ -16,6 +20,7 @@ pub fn capture_tool() -> Value {
             "doneWhen": { "type": "array", "items": { "type": "string" }, "description": "Checks that must have evidence before Done" },
             "later": { "type": "boolean", "description": "Park it in Later instead of Ready" },
             "priority": { "type": "string", "enum": ["highest", "high", "medium", "low", "lowest"], "description": "medium if left out" },
+            "labels": labels_arg("Labels, at most 20"),
             "links": { "type": "array", "items": { "type": "string" }, "description": "URLs (or commit hashes) to attach: PRs, commits, docs" },
             "blockedBy": { "type": "array", "items": { "type": "string" }, "description": "Keys of the tasks that must finish first" },
         }),
@@ -33,14 +38,20 @@ pub async fn capture(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
     for url in strings(a, "links")? {
         refs.push(json!({ "kind": guess_kind(url), "url": url, "sessionId": call.session }));
     }
+    let labels = strings(a, "labels")?;
     let mut blockers = Vec::new();
     for key in strings(a, "blockedBy")? {
         blockers.push(pivot::resolve_issue(db, ctx, key).await?);
     }
     if kind == "spark" {
-        if arg(a, "priority").is_some() || !refs.is_empty() || !blockers.is_empty() {
+        if arg(a, "priority").is_some()
+            || !refs.is_empty()
+            || !blockers.is_empty()
+            || !labels.is_empty()
+        {
             return Err(Error::BadRequest(
-                "a spark has no priority, links or blockers; put them on a task in it".into(),
+                "a spark has no priority, labels, links or blockers; put them on a task in it"
+                    .into(),
             ));
         }
         let p = pivot::create_project(
@@ -62,6 +73,7 @@ pub async fn capture(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
         "status": if a["later"] == true { "later" } else { "ready" },
         "description": arg(a, "description").unwrap_or(""),
         "doneWhen": checks(a.get("doneWhen"), &json!([])),
+        "labels": labels,
         "rank": pivot::top_rank(db, ctx, project).await?,
     });
     if let Some(t) = arg(a, "track") {
@@ -412,12 +424,14 @@ pub fn update_tool() -> Value {
     tool(
         "update",
         "Update task",
-        "Change a task's title, description, priority, track, milestone, Done-when checks or status (later, ready, doing), or move it in the ranking (before or after another task).",
+        "Change a task's title, description, type, priority, labels, track, milestone, Done-when checks or status (later, ready, doing), move it in the ranking (before or after another task), or move it to another project (it keeps its key, and leaves its track and milestone).",
         json!({
             "task": task_arg(),
             "summary": s("Title"),
-            "description": s("Markdown"),
+            "description": s("Markdown; empty to clear"),
             "priority": { "type": "string", "enum": ["highest", "high", "medium", "low", "lowest"] },
+            "labels": labels_arg("Replaces all its labels, at most 20 (get shows the ones it has); empty list to clear"),
+            "project": s("Move it to this project: key, name or id"),
             "track": s("Track name (created if new); empty to clear"),
             "milestone": s("Milestone name (created if new); empty to clear"),
             "doneWhen": { "type": "array", "items": { "type": "string" }, "description": "Replaces the checks (evidence kept for unchanged text)" },
@@ -436,14 +450,30 @@ pub async fn update(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
     let ctx = call.ctx;
     let id = task_of(app, call, a).await?;
     let cur = pivot::issue_detail(db, ctx, id).await?;
-    let project: Uuid = cur["projectId"]
+    let mut project: Uuid = cur["projectId"]
         .as_str()
         .and_then(|s| s.parse().ok())
         .ok_or(Error::NotFound)?;
     let mut p = Map::new();
-    for k in ["summary", "description", "priority", "type"] {
+    for k in ["summary", "priority", "type"] {
         if let Some(v) = arg(a, k) {
             p.insert(k.into(), json!(v));
+        }
+    }
+    if let Some(d) = a.get("description").and_then(Value::as_str) {
+        p.insert("description".into(), json!(d.trim()));
+    }
+    if !a["labels"].is_null() {
+        p.insert("labels".into(), json!(strings(a, "labels")?));
+    }
+    if arg(a, "project").is_some() {
+        let to = project_of(app, call, a).await?;
+        if to != project {
+            // Tracks and milestones belong to one project; new ones can be named below.
+            project = to;
+            p.insert("projectId".into(), json!(to));
+            p.insert("trackId".into(), Value::Null);
+            p.insert("milestoneId".into(), Value::Null);
         }
     }
     if let Some(st) = arg(a, "status") {
@@ -619,9 +649,11 @@ pub fn short(i: &Value) -> Value {
         "needsStep",
         "doneWhen",
         "resolution",
+        "labels",
     ] {
         if let Some(v) = i.get(k)
             && !v.is_null()
+            && !(k == "labels" && v == &json!([]))
             && !(k == "needsStep" && v == "")
         {
             m.insert(k.into(), v.clone());
