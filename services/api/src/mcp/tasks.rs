@@ -20,7 +20,7 @@ pub fn capture_tool() -> Value {
             "doneWhen": { "type": "array", "items": { "type": "string" }, "description": "Checks that must have evidence before Done" },
             "later": { "type": "boolean", "description": "Park it in Later instead of Ready" },
             "priority": { "type": "string", "enum": ["highest", "high", "medium", "low", "lowest"], "description": "medium if left out" },
-            "labels": labels_arg("Labels, at most 20"),
+            "labels": labels_arg("Labels, at most 20; reuse the ones checkin lists"),
             "links": { "type": "array", "items": { "type": "string" }, "description": "URLs (or commit hashes) to attach: PRs, commits, docs" },
             "blockedBy": { "type": "array", "items": { "type": "string" }, "description": "Keys of the tasks that must finish first" },
         }),
@@ -549,12 +549,14 @@ pub fn search_tool() -> Value {
     tool(
         "search",
         "Search",
-        "Find tasks by key, or by words in the title, description, labels, notes or work log, optionally in one project, one milestone and some statuses. total counts every match; items holds the first ones.",
+        "Find tasks by key, or by words in the title, description, labels, notes or work log, optionally in one project or milestone, with one label, one priority and some statuses. total counts every match; items holds the first ones.",
         json!({
             "limit": { "type": "integer", "minimum": 1, "maximum": 50, "description": "Default 20" },
             "text": s("Words or a key"),
             "project": project_arg(),
             "milestone": s("Milestone name: only its tasks"),
+            "label": s("Only tasks with this label"),
+            "priority": { "type": "string", "enum": ["highest", "high", "medium", "low", "lowest"] },
             "status": { "type": "array", "items": { "type": "string", "enum": pivot::STATUSES } },
         }),
         &[],
@@ -584,9 +586,13 @@ pub async fn search(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
         db,
         ctx,
         arg(a, "text").unwrap_or(""),
-        project,
-        milestone,
-        &statuses,
+        &pivot::Only {
+            project,
+            milestone,
+            label: arg(a, "label"),
+            priority: arg(a, "priority"),
+            statuses,
+        },
         a["limit"].as_i64().unwrap_or(20),
     )
     .await

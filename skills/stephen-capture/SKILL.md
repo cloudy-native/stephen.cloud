@@ -30,7 +30,7 @@ Call `capture`:
 - `doneWhen`: 1 to 3 checks that can be shown with evidence ("Export works in Safari 18, screenshot attached").
   Propose them from what was said; don't invent scope.
 - `priority`: only if they said how urgent it is ("urgent" is `highest`). Left out, it is `medium`.
-- `labels`: only the ones they named.
+- `labels`: only the ones they named, spelled as `checkin` lists them if the project uses them already.
 - `links`: PRs, commits or pages they pointed at.
 - `blockedBy`: keys of tasks that must finish first, if they said so ("after PIVO-12").
 - If it has to wait for a CI build ("once the release build is out"), call `wait_for_build` on the new task with the workflow's
