@@ -452,6 +452,7 @@ tools! {
     "place_add" => places::{place_add_tool, place_add},
     "where" => places::{where_is_tool, where_is},
     "artifact" => artifacts::{artifact_tool, artifact},
+    "artifact_update" => artifacts::{artifact_update_tool, artifact_update},
     "projects" => projects::{projects_tool, projects},
     "standup" => home::{standup_tool, standup},
     "changes" => history::{changes_tool, changes},

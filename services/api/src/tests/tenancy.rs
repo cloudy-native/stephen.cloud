@@ -732,6 +732,14 @@ async fn mcp_gives_nothing_across_workspaces() {
             json!({ "project": "TIDE", "artifact": id("artifact") }),
         ),
         (
+            "artifact_update",
+            json!({ "project": KEY, "artifact": "vault build", "name": "x" }),
+        ),
+        (
+            "artifact_update",
+            json!({ "project": "TIDE", "artifact": id("artifact"), "name": "x" }),
+        ),
+        (
             "wrap_up",
             json!({ "summary": "x", "planTomorrow": [{ "task": task }] }),
         ),
