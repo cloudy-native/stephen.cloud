@@ -83,6 +83,35 @@ pub async fn delete_artifact(db: &Db, ctx: Ctx, id: Uuid) -> Result<()> {
     delete(db, ctx, "artifacts", id).await
 }
 
+/// An artifact by id or name within a project. A name that several share is refused.
+pub async fn resolve_artifact(db: &Db, ctx: Ctx, project: Uuid, r: &str) -> Result<Uuid> {
+    let found: Value = in_ws!(db, ctx, |tx| async {
+        json(
+            tx.query(
+                "SELECT CAST(COALESCE(jsonb_agg(id), '[]') AS text) FROM artifacts
+                 WHERE project_id = CAST(:project AS uuid)
+                   AND (CAST(id AS text) = :r OR lower(name) = lower(:r))",
+                &[("project", p(project)), ("r", p(r.trim()))],
+            )
+            .await?,
+        )
+    })?;
+    let ids: Vec<&str> = found
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    match ids[..] {
+        [] => Err(bad(format!("no artifact {r} in that project"))),
+        [id] => id.parse().map_err(|_| Error::NotFound),
+        _ => Err(bad(format!(
+            "several artifacts are called {r}; use an id: {}",
+            ids.join(", ")
+        ))),
+    }
+}
+
 /// Remove an artifact by id or name within a project.
 pub async fn remove_artifact(db: &Db, ctx: Ctx, project: Uuid, r: &str) -> Result<()> {
     in_ws!(db, ctx, |tx| async {

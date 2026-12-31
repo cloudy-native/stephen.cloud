@@ -22,6 +22,7 @@ macro_rules! call {
 
 mod account;
 mod alerts;
+mod artifacts;
 mod attachments;
 mod builds;
 mod demo;
