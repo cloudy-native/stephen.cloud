@@ -3,15 +3,15 @@ import { watchBuild } from "../data/build";
 import { boardCells, boardStatuses } from "../data/readerBoard";
 import { GateDiagram, GateJoin, GateKey } from "./Gates";
 import { awaited, checked } from "../data/gates";
-import { PRIORITIES, STATUSES } from "../data/types";
 import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { SITE_URL } from "../../../site";
-import { names } from "../data/filter";
-import { readSharedHash, sharedHash, sharedGate, sharedBlockers, filterShared, describeChange, readerStatus, type SharedChange, sharedGroups, watchShared } from "../data/shared";
+import { isFiltering, matches, NO_FILTER, type Filter, type Names } from "../data/filter";
+import { readSharedHash, sharedHash, sharedGate, sharedBlockers, describeChange, readerStatus, type SharedChange, sharedGroups, watchShared } from "../data/shared";
 import type { SharedProject, SharedTask } from "../data/types";
 import { createApiCaller } from "../data/http";
 import { ReaderFields } from "./ReaderFields";
-import { readerSort } from "../data/readerSort";
+import { sortTasks, type Sort } from "../data/sort";
+import { FilterBar } from "./FilterBar";
 import { Logo } from "../Logo";
 import { ClosePanel, ProjectTabs, PriorityIcon, ProjBadge, StagePill, TypeIcon } from "./bits";
 import { Markdown } from "./Markdown";
@@ -83,28 +83,25 @@ export function Shared() {
 
 function SharedView(props: { data: SharedProject }) {
   const [board, setBoard] = createSignal(false);
-  const [order, setOrder] = createSignal("default");
+  const [sort, setSort] = createSignal<Sort>("");
   const p = () => props.data.project;
   const [trail, setTrail] = createSignal<string[]>([]);
   const selected = () => trail().at(-1);
   const index = createMemo(() => new Map(props.data.tasks.map((t) => [t.key, t])));
   const current = () => props.data.tasks.find((t) => t.id === selected());
-  const [status, setStatus] = createSignal("");
-  const [priority, setPriority] = createSignal("");
-  const [milestone, setMilestone] = createSignal("");
-  const [label, showLabel] = createSignal(readSharedHash(location.hash).label);
-  // Kept in the address, so a filtered page can be passed on. This fires no hashchange, which would reload.
-  const setLabel = (name: string) => {
-    showLabel(name);
-    history.replaceState(history.state, "", sharedHash(readSharedHash(location.hash).token, name));
+  const [filter, showFilter] = createSignal<Filter>({ ...NO_FILTER, label: readSharedHash(location.hash).label });
+  // The label is kept in the address, so a filtered page can be passed on. This fires no hashchange, which would reload.
+  const setFilter = (f: Filter) => {
+    if (f.label !== filter().label) history.replaceState(history.state, "", sharedHash(readSharedHash(location.hash).token, f.label));
+    showFilter(f);
   };
-  // A label that came with the link stays a choice, even when no task has it.
-  const labels = createMemo(() => names([...props.data.tasks.flatMap((t) => t.labels), label()]));
-  const filtered = () => status() || priority() || milestone() || label();
-  const tasks = createMemo(() => filterShared(props.data.tasks, status(), priority(), milestone(), label()));
+  const byId = <T extends { id: string }>(all: T[]) => Object.fromEntries(all.map((x) => [x.id, x]));
+  const names = createMemo<Names>(() => ({ tracks: byId(props.data.tracks), milestones: byId(props.data.milestones) }));
+  const filtered = () => isFiltering(filter());
+  const tasks = createMemo(() => props.data.tasks.filter((t) => matches(t, filter(), names())));
   const [by, setBy] = createSignal("default");
   const groups = createMemo(() => sharedGroups({ ...props.data, tasks: tasks() }, by()));
-  const columns = createMemo(() => boardStatuses(tasks(), status()));
+  const columns = createMemo(() => boardStatuses(tasks(), filter().status));
   const milestones = () => props.data.milestones.filter((m) => m.state === "open");
   return (
     <>
@@ -122,52 +119,25 @@ function SharedView(props: { data: SharedProject }) {
           Next: {milestones().map((m) => (m.due ? `${m.name} (${m.due})` : m.name)).join(" · ")}
         </p>
       </Show>
-      <div class="filters" role="group" aria-label="Filter tasks">
-        <select class={{ on: !!status() }} aria-label="Status" value={status()} onChange={(e) => setStatus(e.currentTarget.value)}>
-          <option value="">All statuses</option>
-          <For each={STATUSES}>{(s) => <option value={s}>{readerStatus(s)}</option>}</For>
-        </select>
-        <select class={{ on: !!priority() }} aria-label="Priority" value={priority()} onChange={(e) => setPriority(e.currentTarget.value)}>
-          <option value="">All priorities</option>
-          <For each={PRIORITIES}>{(p) => <option value={p}>{p[0]!.toUpperCase() + p.slice(1)}</option>}</For>
-        </select>
-        <select class={{ on: !!milestone() }} aria-label="Milestone" value={milestone()} onChange={(e) => setMilestone(e.currentTarget.value)}>
-          <option value="">All milestones</option>
-          <option value="none">No milestone</option>
-          <For each={props.data.milestones}>{(m) => <option value={m.id}>{m.name}</option>}</For>
-        </select>
-        <Show when={labels().length}>
-          <select class={{ on: !!label() }} aria-label="Label" value={label()} onChange={(e) => setLabel(e.currentTarget.value)}>
-            <option value="">All labels</option>
-            <For each={labels()}>{(l) => <option value={l}>{l}</option>}</For>
+      <div class="workbar">
+        <FilterBar items={props.data.tasks} names={names()} filter={filter()} onChange={setFilter} sort={sort()} onSort={setSort} statusName={readerStatus}>
+          <select class="groupby" aria-label="Group by" value={by()} onChange={(e) => setBy(e.currentTarget.value)}>
+            <option value="default">Open work first</option>
+            <option value="track">By track</option>
+            <option value="milestone">By milestone</option>
           </select>
-        </Show>
-        <select class="groupby" aria-label="Group by" value={by()} onChange={(e) => setBy(e.currentTarget.value)}>
-          <option value="default">Open work first</option>
-          <option value="track">By track</option>
-          <option value="milestone">By milestone</option>
-        </select>
-        <select aria-label="Sort by" value={order()} onChange={(e) => setOrder(e.currentTarget.value)}>
-          <option value="default">Default order</option>
-          <option value="priority">Priority, highest first</option>
-          <option value="status">Status</option>
-          <option value="title">Title, A–Z</option>
-          <option value="updated">Recently updated</option>
-        </select>
-        <Show when={filtered()}>
-          <button class="link small" onClick={() => { setStatus(""); setPriority(""); setMilestone(""); setLabel(""); }}>Clear filters</button>
-        </Show>
+        </FilterBar>
         <span class="muted small" role="status">{tasks().length} of {props.data.tasks.length}</span>
       </div>
       <Show when={board()} fallback={
         <For each={groups()} keyed={(g) => by() + g.id} fallback={<p class="muted">{filtered() ? "No matching tasks." : "No tasks yet."}</p>}>
           {(g) => (
-            <details class="box" open={!!filtered() || !g().folded}>
+            <details class="box" open={filtered() || !g().folded}>
               <summary>
                 <h2>{g().name}</h2> <span class="count">{g().tasks.length}</span>
               </summary>
               <ul class="sharedlist">
-                <For each={readerSort(g().tasks, order())} keyed={(t) => t.id}>
+                <For each={sortTasks(g().tasks, sort())} keyed={(t) => t.id}>
                   {(t) => (
                     <li>
                       <button class="readerRow" onClick={() => setTrail([t().id])} aria-haspopup="dialog">
@@ -201,7 +171,7 @@ function SharedView(props: { data: SharedProject }) {
                 <details class="lane" open>
                   <summary class="lanehead"><b class="ellipsis">{g().name}</b> <span class="count">{g().tasks.length}</span></summary>
                   <div class="lanecols">
-                    <For each={boardCells(readerSort(g().tasks, order()), columns())} keyed={(c) => c.status}>
+                    <For each={boardCells(sortTasks(g().tasks, sort()), columns())} keyed={(c) => c.status}>
                       {(cell) => (
                         <div class={{ col: true, nocards: !cell().tasks.length }} data-status={readerStatus(cell().status)}>
                           <div class="colbody">
@@ -278,7 +248,7 @@ function Task(props: { task: SharedTask; data: SharedProject; blockers: SharedTa
       </div>
       <h2 id="readerTitle">{t().summary}</h2>
         <div class="sharedtask">
-          <ReaderFields task={t()} data={props.data} history={history()} />
+          <ReaderFields task={t()} data={props.data} />
           <Show when={t().description}>
             <h3>Description</h3>
             <Markdown text={t().description} />

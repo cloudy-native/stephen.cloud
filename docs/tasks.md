@@ -13,9 +13,15 @@ all of them. A date that has passed turns red. Each task shows its own milestone
 Tasks are grouped by **track**, an optional line of work, or choose **By milestone**. Drag a row to reorder it or move it to another group. *Later*
 sits at the bottom; tick **Show later, done and dropped** for the rest.
 
-Narrow the list with the menus on top: status, priority, milestone and label. Milestones and labels appear once a task has
-one; type labels in a task's panel, separated by commas. The board has the same filter, without status, since that's its
-columns.
+Narrow the list with the menus on top: status, type, priority, track, milestone and label. Tracks, milestones and labels appear
+once a task has one, and each can also show the tasks without. Type labels in a task's panel, separated by commas.
+
+The last menu sorts the tasks in each group: by when they were made or last changed, newest or oldest first, or by priority,
+status or title. **Project order** is your own order, the one you drag tasks into. While another order is on, dragging moves a
+task to another group but doesn't change its place.
+
+The board has the same menus, without status, since that's its columns. A project keeps its filter and order on both until you
+reload the app.
 
 ## Use the board
 
@@ -128,8 +134,8 @@ dropped. Then **places** (where the work lives, which is how an agent finds the 
 **Share**, on the **Project** tab, makes a link that lets anyone who has it read the project, without an account. They can't
 change anything, and the page updates while they watch.
 
-Readers can use **Sort by** in the header to order tasks within each group by priority, status, title or latest update.
-**Default order** restores the original list. Sorting only affects the reader’s view.
+Readers have the same menus above the tasks as [you do](#see-the-tasks-of-a-project), to filter and to sort. What they choose only
+affects their own view.
 
 1. Say who it's for and how long it should work: 7, 30 or 90 days, or until you remove it.
 2. Copy the link. It is shown only once, because Stephen keeps no copy. If you lose it, make another.
@@ -147,11 +153,11 @@ Choose **Board** to see shared tasks in status columns. Select a card to read it
 
 Use **Group by** to put all matching tasks under their track or milestone, including finished tasks. Tasks without one appear last.
 
-Filter shared tasks by status, priority, milestone and label together. Choose **Clear filters** to see everything again.
+Filters work together, on the list and the board. Choose **Clear filters** to see everything again.
 The label you choose is kept in the page's address, so you can copy the address and send someone straight to their work.
 It only picks what is shown first: whoever has the link can still see the whole project.
 
-Open a task in the read-only drawer to see its details and history. The drawer lists project, track, milestone and its due date, type, priority, labels and update time. The creation time appears when available in shared history. History shows when public fields changed, including status and priority changes. It omits names and earlier text.
+Open a task in the read-only drawer to see its details and history. The drawer lists project, track, milestone and its due date, type, priority, labels, and when it was made and last changed. History shows when public fields changed, including status and priority changes. It omits names and earlier text.
 
 The diagrams beside tasks show what is blocking them or how many checks still need evidence. Open the drawer to follow each line.
 

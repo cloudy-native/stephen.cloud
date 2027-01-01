@@ -207,6 +207,7 @@ async fn a_link_shows_its_project_and_nothing_private() {
         fields(t),
         [
             "blockedBy",
+            "createdAt",
             "description",
             "doneWhen",
             "id",

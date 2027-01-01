@@ -1,5 +1,4 @@
 import { awaited, checked, type Gate } from "./gates";
-import { same } from "./filter";
 import { isOpen, STATUS_LABEL } from "./types";
 import { type ApiCall, createApiCaller } from "./http";
 import { startLive } from "./live";
@@ -114,15 +113,6 @@ export function describeChange(event: SharedChange) {
     return value ? `${name} → ${value}` : name;
   });
   return [event.action[0]!.toUpperCase() + event.action.slice(1), fields.join(", ")].join(" · ");
-}
-
-export function filterShared(tasks: SharedTask[], status: string, priority: string, milestone: string, label = "") {
-  return tasks.filter((t) =>
-    (!status || t.status === status) &&
-    (!priority || t.priority === priority) &&
-    (!milestone || (t.milestoneId ?? "none") === milestone) &&
-    (!label || t.labels.some((l) => same(l, label)))
-  );
 }
 
 /** Resolve keys against the entire share, even when the list is filtered. */

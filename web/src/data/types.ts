@@ -459,7 +459,7 @@ export interface ShareLink {
 
 /** What a share link shows: `shared_project` in services/db/src/pivot/shares.rs decides. */
 export interface SharedTask
-  extends Pick<Issue, "id" | "key" | "type" | "summary" | "description" | "status" | "priority" | "trackId" | "milestoneId" | "doneWhen" | "resolution" | "labels" | "updatedAt"> {
+  extends Pick<Issue, "id" | "key" | "type" | "summary" | "description" | "status" | "priority" | "trackId" | "milestoneId" | "doneWhen" | "resolution" | "labels" | "createdAt" | "updatedAt"> {
   /** Keys of the unfinished tasks it waits for. */
   blockedBy: string[];
   links: Pick<Ref, "url" | "title">[];

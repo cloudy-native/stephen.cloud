@@ -140,7 +140,7 @@ pub async fn shared_project(db: &Db, link: ShareLink) -> Result<Value> {
                    'summary', t.summary, 'description', t.description, 'status', t.status, 'priority', t.priority,
                    'trackId', t.track_id, 'milestoneId', t.milestone_id, 'doneWhen', (SELECT COALESCE(jsonb_agg(d - 'files' ORDER BY n), '[]')
                      FROM jsonb_array_elements(t.done_when) WITH ORDINALITY x(d, n)),
-                   'resolution', t.resolution, 'labels', to_jsonb(t.labels), 'updatedAt', iso(t.updated_at),
+                   'resolution', t.resolution, 'labels', to_jsonb(t.labels), 'createdAt', iso(t.created_at), 'updatedAt', iso(t.updated_at),
                    'blockedBy', COALESCE((SELECT jsonb_agg(o.key ORDER BY o.rank) FROM issue_links l JOIN t o ON o.id = l.from_id
                      WHERE l.to_id = t.id AND l.kind = 'blocks' AND o.status NOT IN ('done', 'dropped')), '[]'),
                    'links', COALESCE((SELECT jsonb_agg(jsonb_build_object('url', r.url, 'title', r.title) ORDER BY r.created_at)

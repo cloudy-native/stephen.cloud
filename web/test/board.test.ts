@@ -30,4 +30,6 @@ test("done is newest first, and only the latest 15", () => {
   const done = lane("*", "", many).cells.done;
   expect(done).toHaveLength(15);
   expect(done[0].id).toBe("19");
+  // Another order sorts all of them first, so its first 15 show.
+  expect(lane("*", "", many, "updatedOld").cells.done[0].id).toBe("0");
 });

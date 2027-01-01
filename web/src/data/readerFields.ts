@@ -1,8 +1,7 @@
-import type { SharedChange } from "./shared";
 import type { SharedProject, SharedTask } from "./types";
 
-/** Resolve only within the share. Older and transferred tasks can lack a creation event. */
-export function readerFields(data: SharedProject, task: SharedTask, history: SharedChange[] | "failed" | null) {
+/** Resolve only within the share. */
+export function readerFields(data: SharedProject, task: SharedTask) {
   const milestone = data.milestones.find((m) => m.id === task.milestoneId);
   return {
     project: data.project.name,
@@ -10,7 +9,7 @@ export function readerFields(data: SharedProject, task: SharedTask, history: Sha
     milestone: milestone?.name ?? "No milestone",
     due: milestone?.due,
     state: milestone?.state,
-    created: Array.isArray(history) ? history.find((change) => change.action === "created")?.at : undefined,
+    created: task.createdAt,
     updated: task.updatedAt,
   };
 }
