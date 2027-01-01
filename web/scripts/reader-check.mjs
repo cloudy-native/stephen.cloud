@@ -6,7 +6,7 @@ import { launch } from "./doc-demo.mjs";
 const tasks = ["ready", "doing", "needs_you", "verify", "done", "later", "dropped"].map((status, i) => ({
   id: String(i), key: `PIVO-${i}`, status, type: "task", priority: "high", summary: "Review the release checklist",
   trackId: "web", milestoneId: i ? null : "m", labels: i ? ["reader"] : ["reader", "docs & help"], description: "Read the notes.",
-  doneWhen: [{ text: "Tests pass", evidence: null }], blockedBy: [], links: [], updatedAt: "2026-12-28T01:00:00Z",
+  doneWhen: [{ text: "Tests pass", evidence: null }], blockedBy: [], links: [], createdAt: `2026-12-0${i + 1}T01:00:00Z`, updatedAt: `2026-12-2${9 - i}T01:00:00Z`,
 }));
 const project = {
   project: { name: "stephen.cloud", stage: "building", short: "PV", color: "#7048e8" },
@@ -41,6 +41,17 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert(await page.locator(".board, .lanecols, .lane, .col").evaluateAll((els) => els.every((el) => el.scrollWidth <= el.clientWidth + 1)));
     assert.equal(await cards.first().evaluate((el) => el.draggable), false);
+    // Created and updated run opposite ways in these tasks.
+    await page.getByLabel("Sort by").selectOption("created");
+    await tabs.getByText("Tasks").click();
+    const firstKey = page.locator(".readerRow .key").first();
+    assert.equal(await firstKey.textContent(), "PIVO-6");
+    await page.getByLabel("Sort by").selectOption("updated");
+    assert.equal(await firstKey.textContent(), "PIVO-0");
+    await page.getByLabel("Milestone", { exact: true }).selectOption({ label: "No milestone" });
+    await page.getByText(`${tasks.length - 1} of ${tasks.length}`).waitFor();
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await tabs.getByText("Board").click();
     await cards.first().press("Enter");
     const drawer = page.getByRole("dialog");
     await drawer.locator("button.ghost.iconbtn[aria-label=Close]").click();

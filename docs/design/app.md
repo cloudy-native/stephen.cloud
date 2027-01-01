@@ -367,14 +367,16 @@ const current = () => props.data.tasks.find((t) => t.id === selected());
 The list and board use a separate derived collection. Changing a filter changes what the reader is browsing without changing which tasks the drawer can resolve.
 
 ```ts
-const tasks = createMemo(() => filterShared(props.data.tasks, status(), priority(), milestone()));
+const tasks = createMemo(() => props.data.tasks.filter((t) => matches(t, filter(), names())));
 const [by, setBy] = createSignal("default");
 const groups = createMemo(() => sharedGroups({ ...props.data, tasks: tasks() }, by()));
 ```
 
 ### The reader switches to Board
 
-The list and board share status, priority, milestone, grouping and order selections. [readerSort](../../web/src/data/readerSort.ts) sorts within each group. Title order uses numeric comparison so “Task 2” precedes “Task 12”. Equal values retain their order. Returning to project order uses the original task list.
+The list and board share their filter, grouping and order. The menus are the app's own: [FilterBar.tsx](../../web/src/app/FilterBar.tsx) never imports the store, which a shared page lacks. [sort.ts](../../web/src/data/sort.ts) orders tasks within each group, and equal values retain their order.
+
+Project order is the saved rank. In the app, dragging writes a rank only while that order is on. Under another, a drop can change status, track or milestone. Filter and order stay in memory until a reload.
 
 A card is a button with dragging disabled. Pressing Enter opens the same read-only dialog as selecting a list row. The drawer keeps a trail of task IDs for navigation between visible blockers. A task outside the shared response cannot enter that index. The server also checks access on history requests.
 

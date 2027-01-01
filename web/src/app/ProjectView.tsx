@@ -3,7 +3,9 @@ import type { Issue, IssuePatch, Milestone, PlaceKind, Project, Status } from ".
 import { groupLanes, lane, type Lane } from "../data/board";
 import { isFiltering, matches } from "../data/filter";
 import { byDue } from "../data/rules";
-import { FilterBar, projectFilter, setProjectFilter } from "./Filters";
+import { sortTasks } from "../data/sort";
+import { FilterBar } from "./FilterBar";
+import { projectFilter, projectSort, setProjectFilter, setProjectSort } from "./Filters";
 import { CameOut, milestoneArtifacts, MilestoneChip, MilestoneHead, MilestoneStrip } from "./Milestones";
 import { placeIn } from "./order";
 import { ARTIFACT_KINDS, FLOW, isOpen, PLACE_KINDS, PLACE_LABEL, STAGE_LABEL, STATUS_LABEL } from "../data/types";
@@ -148,11 +150,13 @@ function WorkList(props: { project: Project }) {
     start: setDrag,
     end,
     hover: (id, items, upper) => {
+      if (sort()) return;
       const k = items.findIndex((x) => x.id === id);
       setBefore(upper ? id : (items[k + 1]?.id ?? null));
     },
   };
   const field = () => groupField(listGroup());
+  const sort = () => projectSort(props.project.id);
   /** Drop into a group (null = no track or milestone) or into Later. */
   const drop = (target: { id: string | null; name: string } | "later", items: Issue[]) => {
     const id = drag();
@@ -168,8 +172,11 @@ function WorkList(props: { project: Project }) {
       // Out of Later and into a group means it's on the list again.
       if (i.status === "later") patch.status = "ready";
     }
-    const { rank, moved } = placeIn(items, i.id, at);
-    if (moved || Object.keys(patch).length) patch.rank = rank;
+    // Sorted, a place in the list means nothing: only the group changes.
+    if (!sort()) {
+      const { rank, moved } = placeIn(items, i.id, at);
+      if (moved || Object.keys(patch).length) patch.rank = rank;
+    }
     if (!Object.keys(patch).length) return;
     const undo = target === "later" ? `${i.key} → Later` : field() in patch ? `${i.key} → ${target.name}` : `Moved ${i.key}`;
     updateIssue(i.id, patch, { undo });
@@ -189,7 +196,7 @@ function WorkList(props: { project: Project }) {
     onDrop: (e: DragEvent) => (e.preventDefault(), drop(target, items())),
   });
   const [newTrack, setNewTrack] = createSignal("");
-  const all = () => projectIssues(props.project.id);
+  const all = createMemo(() => sortTasks(projectIssues(props.project.id), sort()));
   const filter = () => projectFilter(props.project.id);
   const filtering = () => isFiltering(filter());
   const groups = createMemo(() => {
@@ -198,19 +205,23 @@ function WorkList(props: { project: Project }) {
     const found = projectGroups(props.project.id, by, (id) => all().some((i) => i[k] === id && isOpen(i.status)));
     const f = filter();
     // Asking for a status shows it, also when it is one that is folded away.
-    const shown = (i: Issue) => matches(i, f, db.milestones) && (showClosed() || !!f.status || (isOpen(i.status) && i.status !== "later"));
+    const shown = (i: Issue) => matches(i, f, db) && (showClosed() || !!f.status || (isOpen(i.status) && i.status !== "later"));
     const out = found.map((g) => ({ id: g.id as string | null, name: g.name, state: g.state as string, items: all().filter((i) => i[k] === g.id && shown(i)) }));
     out.push({ id: null, name: found.length ? `No ${by}` : "Tasks", state: "active", items: all().filter((i) => !found.some((g) => g.id === i[k]) && shown(i)) });
     return filtering() ? out.filter((g) => g.items.length) : out;
   });
-  const later = () => all().filter((i) => i.status === "later" && matches(i, filter(), db.milestones));
+  const later = () => all().filter((i) => i.status === "later" && matches(i, filter(), db));
   const foldLater = () => !showClosed() && !filter().status;
   const count = (s: Status) => all().filter((i) => i.status === s).length;
   return (
     <div class="work">
       <div class="workbar">
-        <FilterBar items={all()} filter={filter()} onChange={(f) => setProjectFilter(props.project.id, f)} />
-        <GroupBy value={listGroup()} options={["track", "milestone"]} onChange={setListGroup} />
+        <FilterBar items={all()} names={db} filter={filter()} onChange={(f) => setProjectFilter(props.project.id, f)} sort={sort()} onSort={(s) => setProjectSort(props.project.id, s)}>
+          <GroupBy value={listGroup()} options={["track", "milestone"]} onChange={setListGroup} />
+        </FilterBar>
+        <Show when={sort()}>
+          <span class="muted small">Choose Project order to drag tasks into place.</span>
+        </Show>
         <span class="muted small">
           {all().filter((i) => isOpen(i.status)).length} open · {count("later")} later · {count("done")} done{count("dropped") ? ` · ${count("dropped")} dropped` : ""}
         </span>
@@ -390,18 +401,19 @@ function Board(props: { project: Project }) {
   const [places, setPlaces] = createSignal(false);
   const [folded, setFolded] = createSignal<ReadonlySet<string>>(new Set());
   const filter = () => projectFilter(props.project.id);
+  const sort = () => projectSort(props.project.id);
   /** The columns are the statuses, so that part of the filter is for the list. */
   const boardFilter = () => ({ ...filter(), status: "" as const });
   const filtering = () => isFiltering(boardFilter());
   const lanes = createMemo<Lane[]>(() => {
-    const all = projectIssues(props.project.id).filter((i) => FLOW.includes(i.status) && matches(i, boardFilter(), db.milestones));
+    const all = projectIssues(props.project.id).filter((i) => FLOW.includes(i.status) && matches(i, boardFilter(), db));
     const by = boardGroup();
-    if (by === "none") return [lane("*", "", all)];
+    if (by === "none") return [lane("*", "", all, sort())];
     const k = groupField(by);
     // A finished group's done cards stay out of the way, unless the filter asks for them.
     const found = projectGroups(props.project.id, by, (id) => all.some((i) => i[k] === id && (filtering() || i.status !== "done")));
     const groupOf = (i: Issue) => (i[k] && (db.tracks[i[k]] ?? db.milestones[i[k]]) ? i[k] : null);
-    return groupLanes(found, all, groupOf, `No ${by}`, filtering());
+    return groupLanes(found, all, groupOf, `No ${by}`, filtering(), sort());
   });
   const count = (s: Status) => lanes().reduce((n, l) => n + l.cells[s].length, 0);
   const end = () => {
@@ -421,8 +433,8 @@ function Board(props: { project: Project }) {
     const k = groupField(boardGroup());
     const group = lane.key === "*" ? i[k] : lane.key || null;
     if ((group ?? null) !== (i[k] ?? null)) patch[k] = group;
-    // Done is shown newest first, so a place in it means nothing: only status and group change.
-    if (s !== "done" && at !== i.id) {
+    // Sorted, as Done always is, a place in the cell means nothing: only status and group change.
+    if (!sort() && s !== "done" && at !== i.id) {
       const { rank, moved } = placeIn(lane.cells[s], i.id, at);
       if (moved || Object.keys(patch).length) patch.rank = rank;
     }
@@ -475,6 +487,7 @@ function Board(props: { project: Project }) {
                     }}
                     onDragEnd={end}
                     onDragOver={(e) => {
+                      if (sort()) return setBefore(null);
                       const r = e.currentTarget.getBoundingClientRect();
                       const list = lane().cells[s];
                       const k = list.findIndex((x) => x.id === i.id);
@@ -514,8 +527,12 @@ function Board(props: { project: Project }) {
   return (
     <div class="boardwrap">
       <div class="boardbar">
-        <FilterBar items={projectIssues(props.project.id)} filter={filter()} onChange={(f) => setProjectFilter(props.project.id, f)} noStatus />
-        <GroupBy value={boardGroup()} options={["none", "track", "milestone"]} onChange={setBoardGroup} />
+        <FilterBar items={projectIssues(props.project.id)} names={db} filter={filter()} onChange={(f) => setProjectFilter(props.project.id, f)} sort={sort()} onSort={(s) => setProjectSort(props.project.id, s)} noStatus>
+          <GroupBy value={boardGroup()} options={["none", "track", "milestone"]} onChange={setBoardGroup} />
+        </FilterBar>
+        <Show when={sort()}>
+          <span class="muted small">Choose Project order to drag cards into place.</span>
+        </Show>
         <Show when={boardGroup() !== "none"}>
           <span class="muted small">Drag a card to another lane to move it to that {boardGroup()}.</span>
         </Show>

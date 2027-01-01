@@ -31,7 +31,7 @@ sequenceDiagram
   else's logs, and a site that the page links to doesn't get it. The page sends it in the `Authorization` header.
 - **A label filter** follows the token: `#pvs_…&label=web`. It stands after the `#` too, so label names stay out of logs, and the page
   sends only the token. Choosing a label rewrites the address in place. It filters in the browser and limits nothing: the
-  link still opens the whole project. The other filters aren't kept.
+  link still opens the whole project. The other filters and the order aren't kept. The menus are [the app's own](app.md#the-reader-switches-to-board).
 - **It ends** at its date (1 to 365 days, or none), when the owner removes it, or with its project. Removing deletes the row.
   A merged project's links end too: they don't move to the project it went into.
 - **History** has an entry for each link made and removed, with its name and who did it. Opening a link leaves none.

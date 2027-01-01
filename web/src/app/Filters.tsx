@@ -1,7 +1,8 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { choices, isFiltering, matches, NO_FILTER, type Filter } from "../data/filter";
+import { matches, NO_FILTER, type Filter } from "../data/filter";
 import { liveIssues } from "../data/rules";
-import { PRIORITIES, STATUS_LABEL, STATUSES, type Issue } from "../data/types";
+import { sortTasks, type Sort } from "../data/sort";
+import { FilterBar } from "./FilterBar";
 import { GateKey } from "./Gates";
 import { anyGate } from "./WorkspaceGates";
 import { ProjBadge } from "./bits";
@@ -13,58 +14,24 @@ const [byProject, setByProject] = createSignal<Record<string, Filter>>({});
 export const projectFilter = (id: string) => byProject()[id] ?? NO_FILTER;
 export const setProjectFilter = (id: string, f: Filter) => setByProject((all) => ({ ...all, [id]: f }));
 
+/** The order of each project's list and board, kept as long as its filter is. */
+const [sortByProject, setSortByProject] = createSignal<Record<string, Sort>>({});
+export const projectSort = (id: string): Sort => sortByProject()[id] ?? "";
+export const setProjectSort = (id: string, s: Sort) => setSortByProject((all) => ({ ...all, [id]: s }));
+
 /** Tasks from every project, starting with what is being worked on. */
 const START: Filter = { ...NO_FILTER, status: "doing" };
 const [everywhere, setEverywhere] = createSignal<Filter>(START);
-
-/** Status, priority, milestone and label. The board has its statuses as columns, so it leaves that one out. */
-export function FilterBar(props: { items: readonly Issue[]; filter: Filter; onChange: (f: Filter) => void; noStatus?: boolean }) {
-  const f = () => props.filter;
-  const set = (patch: Partial<Filter>) => props.onChange({ ...f(), ...patch });
-  const opts = createMemo(() => choices(props.items, f(), db.milestones));
-  const on = () => isFiltering(props.noStatus ? { ...f(), status: "" } : f());
-  return (
-    <div class="filters" role="group" aria-label="Filter tasks">
-      <Show when={!props.noStatus}>
-        <select class={{ on: !!f().status }} aria-label="Status" value={f().status} onChange={(e) => set({ status: e.currentTarget.value as Filter["status"] })}>
-          <option value="">Any status</option>
-          <option value="open">Open</option>
-          <For each={STATUSES}>{(s) => <option value={s}>{STATUS_LABEL[s]}</option>}</For>
-        </select>
-      </Show>
-      <select class={{ on: !!f().priority }} aria-label="Priority" value={f().priority} onChange={(e) => set({ priority: e.currentTarget.value as Filter["priority"] })}>
-        <option value="">Any priority</option>
-        <For each={PRIORITIES}>{(p) => <option value={p}>{p[0].toUpperCase() + p.slice(1)}</option>}</For>
-      </select>
-      <Show when={opts().milestones.length}>
-        <select class={{ on: !!f().milestone }} aria-label="Milestone" value={f().milestone} onChange={(e) => set({ milestone: e.currentTarget.value })}>
-          <option value="">Any milestone</option>
-          <For each={opts().milestones}>{(m) => <option value={m}>{m}</option>}</For>
-        </select>
-      </Show>
-      <Show when={opts().labels.length}>
-        <select class={{ on: !!f().label }} aria-label="Label" value={f().label} onChange={(e) => set({ label: e.currentTarget.value })}>
-          <option value="">Any label</option>
-          <For each={opts().labels}>{(l) => <option value={l}>{l}</option>}</For>
-        </select>
-      </Show>
-      <Show when={on()}>
-        <button class="link small" onClick={() => props.onChange(NO_FILTER)}>
-          Clear
-        </button>
-      </Show>
-    </div>
-  );
-}
+const [everywhereSort, setEverywhereSort] = createSignal<Sort>("");
 
 /** Tasks across all projects not on the shelf, by project. */
 export function AllTasks() {
   const all = createMemo(() => liveIssues(issues(), projects()));
   const shown = createMemo(() => {
     const f = everywhere();
-    const hit = all().filter((i) => matches(i, f, db.milestones));
+    const hit = all().filter((i) => matches(i, f, db));
     // Closed work has no order of its own: latest first.
-    return f.status === "done" || f.status === "dropped" ? hit.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) : hit;
+    return sortTasks(hit, everywhereSort() || (f.status === "done" || f.status === "dropped" ? "updated" : ""));
   });
   const groups = createMemo(() =>
     projects()
@@ -74,7 +41,7 @@ export function AllTasks() {
   return (
     <div class="work">
       <div class="workbar">
-        <FilterBar items={all()} filter={everywhere()} onChange={setEverywhere} />
+        <FilterBar items={all()} names={db} filter={everywhere()} onChange={setEverywhere} sort={everywhereSort()} onSort={setEverywhereSort} />
         <span class="spacer" />
         <span class="muted small">
           {shown().length} {shown().length === 1 ? "task" : "tasks"}

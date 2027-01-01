@@ -1,11 +1,10 @@
 import { createMemo, For, Show } from "solid-js";
 import { readerFields } from "../data/readerFields";
-import type { SharedChange } from "../data/shared";
 import type { SharedProject, SharedTask } from "../data/types";
 import { PriorityIcon, TypeIcon } from "./bits";
 
-export function ReaderFields(props: { data: SharedProject; task: SharedTask; history: SharedChange[] | "failed" | null }) {
-  const fields = createMemo(() => readerFields(props.data, props.task, props.history));
+export function ReaderFields(props: { data: SharedProject; task: SharedTask }) {
+  const fields = createMemo(() => readerFields(props.data, props.task));
   const priority = () => props.task.priority;
   return (
     <dl class="fields readerFields">
