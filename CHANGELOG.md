@@ -3,6 +3,13 @@
 What changed in each version of Pivot, newest first. Published at [pivot.dinsor.org/releases](https://pivot.dinsor.org/releases/).
 New versions are added by [scripts/release.ts](scripts/release.ts) from the "Release notes" section of merged pull requests.
 
+## 1.14.0 (2027-01-01)
+
+- Filter a shared project by label, and copy the address to send someone straight to their tasks.
+- Sort tasks by when they were made or last changed, or by priority, status or title, in a project's list and board and in Tasks.
+- Filter tasks by type and track, and find the ones without a track, milestone or label.
+- Shared projects have the same filters and sorting as the app.
+
 ## 1.13.0 (2026-12-31)
 
 - Agents can set a task's labels, when they add it or later.
