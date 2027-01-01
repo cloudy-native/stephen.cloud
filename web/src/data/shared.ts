@@ -1,4 +1,5 @@
 import { awaited, checked, type Gate } from "./gates";
+import { same } from "./filter";
 import { isOpen, STATUS_LABEL } from "./types";
 import { type ApiCall, createApiCaller } from "./http";
 import { startLive } from "./live";
@@ -6,6 +7,15 @@ import { retrying } from "./retry";
 import type { SharedProject, SharedTask } from "./types";
 
 /** The project behind a share link (services/api/src/shares.rs): reading it, following it, and laying it out. */
+
+/** What stands after the # of a share link: its token, then the label to show. */
+export function readSharedHash(hash: string): { token: string; label: string } {
+  const [token, ...rest] = hash.replace(/^#/, "").split("&");
+  return { token: token!, label: new URLSearchParams(rest.join("&")).get("label") ?? "" };
+}
+
+/** The label goes after the # too, so that no server sees it. */
+export const sharedHash = (token: string, label: string) => `#${token}${label ? `&${new URLSearchParams({ label })}` : ""}`;
 
 const missing = (e: unknown) => (e as { status?: number })?.status === 404;
 
@@ -106,11 +116,12 @@ export function describeChange(event: SharedChange) {
   return [event.action[0]!.toUpperCase() + event.action.slice(1), fields.join(", ")].join(" · ");
 }
 
-export function filterShared(tasks: SharedTask[], status: string, priority: string, milestone: string) {
+export function filterShared(tasks: SharedTask[], status: string, priority: string, milestone: string, label = "") {
   return tasks.filter((t) =>
     (!status || t.status === status) &&
     (!priority || t.priority === priority) &&
-    (!milestone || (t.milestoneId ?? "none") === milestone)
+    (!milestone || (t.milestoneId ?? "none") === milestone) &&
+    (!label || t.labels.some((l) => same(l, label)))
   );
 }
 

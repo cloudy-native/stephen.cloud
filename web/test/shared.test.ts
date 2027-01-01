@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { sharedGate, sharedBlockers, filterShared, describeChange, sharedGroups, watchShared } from "../src/data/shared";
+import { sharedGate, sharedBlockers, filterShared, describeChange, readSharedHash, sharedGroups, sharedHash, watchShared } from "../src/data/shared";
 import type { SharedProject, SharedTask } from "../src/data/types";
 
 const task = (id: string, status: SharedTask["status"], trackId: string | null = null, updatedAt = "2026-01-01") => ({ id, status, trackId, updatedAt }) as SharedTask;
@@ -96,6 +96,21 @@ test("reader filters intersect, include no milestone and clear without changing 
   expect(filterShared(tasks, "needs_you", "high", "none")).toEqual([a]);
   expect(filterShared(tasks, "", "", "m")).toEqual([tasks[1]]);
   expect(filterShared(tasks, "", "", "")).toHaveLength(4);
+});
+
+test("a label filter matches in any case and joins the others", () => {
+  const a = { ...task("a", "ready"), labels: ["Web", "docs"] } as SharedTask;
+  const b = { ...task("b", "done"), labels: ["web"] } as SharedTask;
+  const c = { ...task("c", "ready"), labels: [] as string[] } as SharedTask;
+  expect(filterShared([a, b, c], "", "", "", "web")).toEqual([a, b]);
+  expect(filterShared([a, b, c], "ready", "", "", "web")).toEqual([a]);
+});
+
+test("a share link carries its label after the token", () => {
+  expect(sharedHash("pvs_1", "")).toBe("#pvs_1");
+  for (const label of ["", "web", "docs & help", "50%+#=ไทย"]) {
+    expect(readSharedHash(sharedHash("pvs_1", label))).toEqual({ token: "pvs_1", label });
+  }
 });
 
 test("explicit grouping keeps finished and unassigned readers' tasks in their groups", () => {

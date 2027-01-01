@@ -5,7 +5,7 @@ import { launch } from "./doc-demo.mjs";
 
 const tasks = ["ready", "doing", "needs_you", "verify", "done", "later", "dropped"].map((status, i) => ({
   id: String(i), key: `PIVO-${i}`, status, type: "task", priority: "high", summary: "Review the release checklist",
-  trackId: "web", milestoneId: i ? null : "m", labels: ["reader"], description: "Read the notes.",
+  trackId: "web", milestoneId: i ? null : "m", labels: i ? ["reader"] : ["reader", "docs & help"], description: "Read the notes.",
   doneWhen: [{ text: "Tests pass", evidence: null }], blockedBy: [], links: [], updatedAt: "2026-12-28T01:00:00Z",
 }));
 const project = {
@@ -60,6 +60,17 @@ try {
     await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Reload" }).click()]);
     assert.equal(page.url(), "http://localhost/shared#pvs_fixture");
     await tabs.waitFor();
+    // A label filter is kept in the address, and opens from it.
+    const label = page.getByLabel("Label", { exact: true });
+    await label.selectOption("docs & help");
+    assert.equal(page.url(), "http://localhost/shared#pvs_fixture&label=docs+%26+help");
+    await page.reload();
+    await page.getByText(`1 of ${tasks.length}`).waitFor();
+    assert.equal(await label.inputValue(), "docs & help");
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${width}.png` });
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    assert.equal(page.url(), "http://localhost/shared#pvs_fixture");
     await page.close();
     console.log(width, "passed");
   }
