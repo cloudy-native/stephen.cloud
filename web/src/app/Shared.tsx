@@ -6,7 +6,8 @@ import { awaited, checked } from "../data/gates";
 import { PRIORITIES, STATUSES } from "../data/types";
 import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { SITE_URL } from "../../../site";
-import { sharedGate, sharedBlockers, filterShared, describeChange, readerStatus, type SharedChange, sharedGroups, watchShared } from "../data/shared";
+import { names } from "../data/filter";
+import { readSharedHash, sharedHash, sharedGate, sharedBlockers, filterShared, describeChange, readerStatus, type SharedChange, sharedGroups, watchShared } from "../data/shared";
 import type { SharedProject, SharedTask } from "../data/types";
 import { createApiCaller } from "../data/http";
 import { ReaderFields } from "./ReaderFields";
@@ -31,7 +32,7 @@ export function Shared() {
     const again = () => location.reload();
     addEventListener("hashchange", again);
     const unwatch = watchBuild(setNewBuild);
-    const stop = watchShared(location.hash.slice(1), {
+    const stop = watchShared(readSharedHash(location.hash).token, {
       show: (p) => {
         document.title = `${p.project.name} · Stephen`;
         setData(p);
@@ -91,8 +92,16 @@ function SharedView(props: { data: SharedProject }) {
   const [status, setStatus] = createSignal("");
   const [priority, setPriority] = createSignal("");
   const [milestone, setMilestone] = createSignal("");
-  const filtered = () => status() || priority() || milestone();
-  const tasks = createMemo(() => filterShared(props.data.tasks, status(), priority(), milestone()));
+  const [label, showLabel] = createSignal(readSharedHash(location.hash).label);
+  // Kept in the address, so a filtered page can be passed on. This fires no hashchange, which would reload.
+  const setLabel = (name: string) => {
+    showLabel(name);
+    history.replaceState(history.state, "", sharedHash(readSharedHash(location.hash).token, name));
+  };
+  // A label that came with the link stays a choice, even when no task has it.
+  const labels = createMemo(() => names([...props.data.tasks.flatMap((t) => t.labels), label()]));
+  const filtered = () => status() || priority() || milestone() || label();
+  const tasks = createMemo(() => filterShared(props.data.tasks, status(), priority(), milestone(), label()));
   const [by, setBy] = createSignal("default");
   const groups = createMemo(() => sharedGroups({ ...props.data, tasks: tasks() }, by()));
   const columns = createMemo(() => boardStatuses(tasks(), status()));
@@ -127,6 +136,12 @@ function SharedView(props: { data: SharedProject }) {
           <option value="none">No milestone</option>
           <For each={props.data.milestones}>{(m) => <option value={m.id}>{m.name}</option>}</For>
         </select>
+        <Show when={labels().length}>
+          <select class={{ on: !!label() }} aria-label="Label" value={label()} onChange={(e) => setLabel(e.currentTarget.value)}>
+            <option value="">All labels</option>
+            <For each={labels()}>{(l) => <option value={l}>{l}</option>}</For>
+          </select>
+        </Show>
         <select class="groupby" aria-label="Group by" value={by()} onChange={(e) => setBy(e.currentTarget.value)}>
           <option value="default">Open work first</option>
           <option value="track">By track</option>
@@ -140,7 +155,7 @@ function SharedView(props: { data: SharedProject }) {
           <option value="updated">Recently updated</option>
         </select>
         <Show when={filtered()}>
-          <button class="link small" onClick={() => { setStatus(""); setPriority(""); setMilestone(""); }}>Clear filters</button>
+          <button class="link small" onClick={() => { setStatus(""); setPriority(""); setMilestone(""); setLabel(""); }}>Clear filters</button>
         </Show>
         <span class="muted small" role="status">{tasks().length} of {props.data.tasks.length}</span>
       </div>
@@ -237,7 +252,7 @@ function Task(props: { task: SharedTask; data: SharedProject; blockers: SharedTa
     return () => drawer.close();
   });
   const [history, setHistory] = createSignal<SharedChange[] | "failed" | null>(null);
-  const read = createApiCaller({ token: async () => location.hash.slice(1) });
+  const read = createApiCaller({ token: async () => readSharedHash(location.hash).token });
   createEffect(
     () => [t().id, t().updatedAt] as const,
     ([id]) => {

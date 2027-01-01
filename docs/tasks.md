@@ -147,7 +147,9 @@ Choose **Board** to see shared tasks in status columns. Select a card to read it
 
 Use **Group by** to put all matching tasks under their track or milestone, including finished tasks. Tasks without one appear last.
 
-Filter shared tasks by status, priority and milestone together. Choose **Clear filters** to see everything again.
+Filter shared tasks by status, priority, milestone and label together. Choose **Clear filters** to see everything again.
+The label you choose is kept in the page's address, so you can copy the address and send someone straight to their work.
+It only picks what is shown first: whoever has the link can still see the whole project.
 
 Open a task in the read-only drawer to see its details and history. The drawer lists project, track, milestone and its due date, type, priority, labels and update time. The creation time appears when available in shared history. History shows when public fields changed, including status and priority changes. It omits names and earlier text.
 

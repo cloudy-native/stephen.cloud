@@ -15,7 +15,7 @@ export const NO_FILTER: Filter = { status: "", priority: "", milestone: "", labe
 
 export const isFiltering = (f: Filter) => Object.values(f).some(Boolean);
 
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+export const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** Whether a task passes. Labels and milestone names match in any case. */
 export function matches(i: Issue, f: Filter, milestones: Record<string, Milestone>): boolean {
@@ -26,7 +26,7 @@ export function matches(i: Issue, f: Filter, milestones: Record<string, Mileston
 }
 
 /** Each name once, whatever its case, in order. */
-const names = (all: string[]) => [...new Map(all.filter(Boolean).map((x) => [x.toLowerCase(), x])).values()].sort((a, b) => a.localeCompare(b));
+export const names = (all: string[]) => [...new Map(all.filter(Boolean).map((x) => [x.toLowerCase(), x])).values()].sort((a, b) => a.localeCompare(b));
 
 /** The milestones and labels these tasks use. A choice already made stays, even when its last task is gone. */
 export function choices(issues: readonly Issue[], f: Filter, milestones: Record<string, Milestone>) {
