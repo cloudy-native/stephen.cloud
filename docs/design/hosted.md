@@ -9,8 +9,8 @@ It is deployed at app.stephen.cloud, with sign-ups closed.
 
 ## Settings
 
-Two settings in `infra/.env` make a stack the hosted app, a third gives it a sender of its own, and a fourth says who hears about its firewall. They, and the passkey
-setting below, are left out of `.env.example`.
+Two settings in `infra/.env` make a stack the hosted app, a third gives it a sender of its own, a fourth says who hears about
+its firewall, and a fifth adds Google. They, and the passkey setting below, are left out of `.env.example`.
 
 | Setting | What |
 | --- | --- |
@@ -18,6 +18,7 @@ setting below, are left out of `.env.example`.
 | `STEPHEN_SIGNUPS` | `closed` (the default): [only invited people](accounts.md#who-can-make-an-account). `open`: anyone who can open the address makes an account with an email address, a password and an emailed code |
 | `STEPHEN_MAIL_FROM` | Unset or `none` (the default): Cognito mails codes and invitations itself, from an Amazon address, about 50 a day. An address, such as `hello@stephen.cloud`: they come from it [through Amazon SES](#mail). Set it before opening sign-ups |
 | `STEPHEN_ALARM_EMAIL` | Unset or `none` (the default): the [firewall's alarms](#alarms) show in CloudWatch only. An address: they are also mailed there, once its owner clicks the link in the mail AWS sends after the deploy |
+| `STEPHEN_GOOGLE_SECRET` | Unset or `none` (the default): people sign in with a password or passkey. The name of a secret in Secrets Manager: also [with Google](#google) |
 
 Another says which domain passkeys belong to. `STEPHEN_PASSKEY_DOMAIN` is `STEPHEN_DOMAIN` or a parent of it. Left out, it is the
 app's own address, as on your own stack. The hosted app sets `stephen.cloud`, because a passkey made for `app.stephen.cloud` alone
@@ -74,6 +75,8 @@ A workspace keeps the plan it was made with. One made while the stack was `own` 
 - the plan is `free` and the checkout isn't a release tag, or has local changes. A stack whose name ends in `-test` is exempt, so
   `STEPHEN_PLAN=free STEPHEN_REGION=us-east-1 bun run deploy:test` tries the Free plan on a branch;
 - `STEPHEN_MAIL_FROM` is set, and SES hasn't verified its domain or still has the account in its sandbox;
+- `STEPHEN_GOOGLE_SECRET` is set, and the plan isn't `free`, `STEPHEN_DOMAIN` isn't set, or the secret lacks a part (`bun run diff`
+  checks this too);
 - the address, passkey domain or plan differs from the live stack's, until you type the stack's name. A new passkey domain breaks
   passkeys, and so does a new address unless both are under the same `STEPHEN_PASSKEY_DOMAIN`. `free`
   deletes nightly exports older than 35 days.
@@ -89,6 +92,43 @@ A new account is in SES's sandbox, where mail reaches only verified addresses. A
 first, and add the setting once AWS grants it. Then deploy, run `bun run ops invite <email>`, and check who the mail is from.
 To go back to Cognito's own sender, remove the setting and deploy.
 
+## Google
+
+With `STEPHEN_GOOGLE_SECRET`, the sign-in screens have a **Continue with Google** button
+([how it works](accounts.md#sign-in-with-google)). It isn't yet tried on real Cognito or with Google. To set it up:
+
+1. In the Google Cloud console, open [Google Auth Platform](https://console.cloud.google.com/auth/overview) and pick the project
+   beside the logo. **Get started** asks for the app name (`Stephen`), a support email and the audience (**External**).
+2. On **Branding**, fill in the home page (`https://stephen.cloud`), the privacy policy link (`https://stephen.cloud/privacy/`) and
+   the authorized domain (`stephen.cloud`). On **Data Access**, add only the scopes `openid` and `.../auth/userinfo.email`.
+3. On **Clients**, choose **Create client** and the application type **Web application**. Only then does the form show
+   **Authorized redirect URIs**: add `https://auth.app.stephen.cloud/oauth2/idpresponse`. Leave **Authorized JavaScript origins**
+   empty. Create it, and download the JSON at once: Google shows the secret only this time.
+4. On **Audience**, choose **Publish app**. Until then only the test users you list can sign in. Google may show a domain instead of
+   Stephen's name until **Verify branding** on the Branding page has passed.
+5. Put the client's id and secret in Secrets Manager, in the hosted account and in us-east-1, then delete the download:
+
+   ```bash
+   jq -c '.web | {client_id, client_secret}' ~/Downloads/client_secret_*.json |
+     aws secretsmanager create-secret --region us-east-1 --name stephen/google --secret-string file:///dev/stdin
+   ```
+
+6. Add `STEPHEN_GOOGLE_SECRET=stephen/google` to `infra/.env` and deploy. The first time, Cognito's new address can take an hour.
+
+To replace the client's secret, use `put-secret-value` and deploy again: `app.sh` passes the new version's id to CloudFormation,
+which wouldn't notice the change otherwise.
+
+The setting adds these to the stack, and a second certificate to the certificate stack:
+
+| What | Why |
+| --- | --- |
+| Cognito's own address, `auth.` before `STEPHEN_DOMAIN`, with its DNS records | People go to Google and come back through it. The app's Content-Security-Policy allows it |
+| Google as an identity provider, and the code flow with PKCE on the browser's client | Only Google is on for that flow, so Cognito's own page has no password form |
+| A Lambda that Cognito asks before each new account (`services/signup`) | It holds the [rules](accounts.md#one-address-one-account) |
+
+Taking the setting out again removes the button and shuts out everyone who signs in with Google. Their workspaces stay. It also
+removes the Lambda, so the same address could then get a second account by email.
+
 ## Firewall
 
 A `free` stack has two AWS WAF web ACLs (`infra/lib/constructs/firewall.ts`), which limit what one IP address can ask for in
@@ -101,7 +141,7 @@ A `free` stack has two AWS WAF web ACLs (`infra/lib/constructs/firewall.ts`), wh
 | CloudFront | `api` | `/api/*`, `/info`, `/.well-known/*` and `/hooks/*` | 2,000 |
 | CloudFront | `claude` | Everything from [Anthropic's addresses](https://platform.claude.com/docs/en/api/ip-addresses), which every claude.ai user shares. The three rules above leave them out | 10,000 |
 | Cognito | `codes` | Sign-up, sending a code again and a forgotten password: each sends an email | 20 |
-| Cognito | `cognito` | Every call | 300 |
+| Cognito | `cognito` | Every call, and every request to Cognito's own address for [Google](#google) | 300 |
 
 **While sign-ups are closed the rules only count.** Before opening them, compare real use with the limits: in the AWS console,
 open WAF & Shield, then the web ACL `<stack>-web` (global) or `<stack>-accounts` (us-east-1). A rule that counted anything

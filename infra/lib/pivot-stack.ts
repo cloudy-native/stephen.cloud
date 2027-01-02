@@ -1,10 +1,10 @@
 import { CfnOutput, CfnParameter, Fn, Stack, StackProps, Tags } from "aws-cdk-lib";
 import { Certificate } from "aws-cdk-lib/aws-certificatemanager";
-import { AaaaRecord, ARecord, HostedZone, RecordTarget } from "aws-cdk-lib/aws-route53";
-import { CloudFrontTarget } from "aws-cdk-lib/aws-route53-targets";
+import { AaaaRecord, ARecord, HostedZone, IHostedZone, RecordTarget } from "aws-cdk-lib/aws-route53";
+import { CloudFrontTarget, UserPoolDomainTarget } from "aws-cdk-lib/aws-route53-targets";
 import { Construct } from "constructs";
 import { Build } from "./build";
-import { AppConfig } from "./config";
+import { AppConfig, authDomain } from "./config";
 import { Api } from "./constructs/api";
 import { Attachments } from "./constructs/attachments";
 import { Auth } from "./constructs/auth";
@@ -14,6 +14,7 @@ import { Events } from "./constructs/events";
 import { EdgeSecret, Firewall, TokenKey } from "./constructs/firewall";
 import { Importer } from "./constructs/importer";
 import { Live } from "./constructs/live";
+import { SignUp } from "./constructs/sign-up";
 import { Web } from "./constructs/web";
 import { Worker } from "./constructs/worker";
 
@@ -26,6 +27,7 @@ export interface PivotStackProps extends StackProps {
   opsCodeDir: string;
   importerCodeDir: string;
   liveCodeDir: string;
+  signupCodeDir: string;
   siteDir: string;
   /**
    * The app's own address, such as pivot.example.com; without it the app
@@ -68,6 +70,9 @@ export class PivotStack extends Stack {
     super(scope, id, props);
     const { cfg, domainName } = props;
     Tags.of(this).add("app", cfg.product.toLowerCase());
+    if (cfg.google && (cfg.plan !== "free" || !domainName)) {
+      throw new Error("STEPHEN_GOOGLE_SECRET needs STEPHEN_PLAN=free and STEPHEN_DOMAIN: only the hosted app has sign-in with Google");
+    }
 
     this.events = new Events(this, "Events", cfg);
     this.db = new Database(this, "Db", { cfg, opsCodeDir: props.opsCodeDir });
@@ -104,6 +109,19 @@ export class PivotStack extends Stack {
           ),
         }
       : undefined;
+    const auth =
+      cfg.google && domainName
+        ? {
+            name: authDomain(domainName),
+            certificate: Certificate.fromCertificateArn(
+              this,
+              "AuthCert",
+              new CfnParameter(this, "AuthCertificateArn", {
+                description: `Certificate for ${authDomain(domainName)}, in us-east-1`,
+              }).valueAsString,
+            ),
+          }
+        : undefined;
     const edge = cfg.plan === "free" ? new EdgeSecret(this, "Edge", cfg) : undefined;
     this.web = new Web(this, "Web", {
       cfg,
@@ -111,29 +129,43 @@ export class PivotStack extends Stack {
       domain,
       liveOrigin: this.live.origin,
       filesOrigin: this.attachments.origin,
+      authDomain: auth?.name,
       edgeSecret: edge?.value,
     });
     edge?.requireIn(this.api.handler, this.web.distribution);
     if (cfg.plan === "free") new TokenKey(this, "TokenKey", cfg, this.api.handler);
     // OAuth metadata names the app's own address, which the API can't see behind CloudFront.
     this.api.handler.addEnvironment("PIVOT_URL", `https://${this.web.host}`);
+    const records: Construct[] = [];
+    let zone: IHostedZone | undefined;
     if (domainName) {
       const zoneId = new CfnParameter(this, "HostedZoneId", {
         type: "AWS::Route53::HostedZone::Id",
         description: `Public Route 53 zone that holds ${domainName}`,
       });
       // Records use full names (trailing dot), so the zone's own name is never used.
-      const zone = HostedZone.fromHostedZoneAttributes(this, "Zone", { hostedZoneId: zoneId.valueAsString, zoneName: domainName });
+      zone = HostedZone.fromHostedZoneAttributes(this, "Zone", { hostedZoneId: zoneId.valueAsString, zoneName: domainName });
       const target = RecordTarget.fromAlias(new CloudFrontTarget(this.web.distribution));
-      new ARecord(this, "A", { zone, recordName: `${domainName}.`, target });
-      new AaaaRecord(this, "Aaaa", { zone, recordName: `${domainName}.`, target });
+      records.push(
+        new ARecord(this, "A", { zone, recordName: `${domainName}.`, target }),
+        new AaaaRecord(this, "Aaaa", { zone, recordName: `${domainName}.`, target }),
+      );
     }
     this.auth = new Auth(this, "Auth", {
       cfg,
       api: this.api.handler,
       webDomain: this.web.host,
       passkeyDomain: props.passkeyDomain,
+      authDomain: auth,
     });
+    if (auth && zone && this.auth.domain) {
+      new SignUp(this, "SignUp", { cfg, codeDir: props.signupCodeDir, userPool: this.auth.userPool });
+      // Cognito takes an address only once the one above it resolves.
+      this.auth.domain.node.addDependency(...records);
+      const target = RecordTarget.fromAlias(new UserPoolDomainTarget(this.auth.domain));
+      new ARecord(this, "AuthA", { zone, recordName: `${auth.name}.`, target });
+      new AaaaRecord(this, "AuthAaaa", { zone, recordName: `${auth.name}.`, target });
+    }
     if (cfg.plan === "free") {
       new Firewall(this, "Firewall", { cfg, distribution: this.web.distribution, userPool: this.auth.userPool });
     }
@@ -144,6 +176,7 @@ export class PivotStack extends Stack {
       userPoolId: this.auth.userPool.userPoolId,
       userPoolClientId: this.auth.client.userPoolClientId,
       signUps: cfg.signUps,
+      ...(auth && { authDomain: auth.name, providers: ["Google"] }),
     });
 
     new CfnOutput(this, "EventBusName", { value: this.events.bus.eventBusName });

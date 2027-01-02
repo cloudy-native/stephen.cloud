@@ -24,7 +24,7 @@ Stephen is one CloudFormation stack in your own AWS account. No server in it run
 | API | One Rust program on AWS Lambda, behind API Gateway |
 | Agent access | An MCP server at `/mcp`, in the same Rust program |
 | Database | Aurora Serverless PostgreSQL, which pauses when nobody is using it |
-| Sign-in | Amazon Cognito, with passwords or passkeys |
+| Sign-in | Amazon Cognito, with passwords or passkeys, and Google on the hosted app |
 | Jira import | A second Rust Lambda, fed by a queue |
 | Live updates | A WebSocket that says "something changed", never what; the app then fetches it like anything else |
 
@@ -440,7 +440,7 @@ case "image":
 
 The link helper permits HTTP, HTTPS and email links. An unsupported scheme leaves the reader with the label. Code and tables wrap to fit the drawer.
 
-The deployed [content security policy](../../infra/lib/constructs/web.ts) adds a second check. It restricts scripts to the app’s own files and allows connections to the app, Cognito, the live socket and the configured file origin. Forms can submit to the app and GitHub for the [GitHub connection](github.md). The theme script runs from [theme.js](../../web/public/theme.js) before first paint, keeping startup compatible with the restriction on inline scripts.
+The deployed [content security policy](../../infra/lib/constructs/web.ts) adds a second check. It restricts scripts to the app’s own files and allows connections to the app, Cognito (also at its own address, where a stack has [sign-in with Google](accounts.md#sign-in-with-google)), the live socket and the configured file origin. Forms can submit to the app and GitHub for the [GitHub connection](github.md). The theme script runs from [theme.js](../../web/public/theme.js) before first paint, keeping startup compatible with the restriction on inline scripts.
 
 ## Rows that line up
 
@@ -511,7 +511,7 @@ The browser favicon has its corners drawn in. For a home-screen icon the device 
 
 Aurora sits in a private network with encrypted storage. Using the Data API requires both AWS permission and the database secret.
 
-API Gateway verifies Cognito credentials for account requests. Stephen checks agent tokens, share tokens and GitHub signatures separately. Public endpoints serve the app, health checks and authorization setup.
+API Gateway verifies Cognito credentials for account requests. On the hosted app people can also [sign in with Google](accounts.md#sign-in-with-google), and one email address has one account. Stephen checks agent tokens, share tokens and GitHub signatures separately. Public endpoints serve the app, health checks and authorization setup.
 
 Settings shows a new agent token once and stores its SHA-256 hash. OAuth clients instead ask for consent and renew hour-long access tokens.
 

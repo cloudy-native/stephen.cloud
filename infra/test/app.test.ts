@@ -12,6 +12,8 @@ interface Live {
   /** The domain its passkeys belong to; unset: its address. */
   passkeys?: string;
   account?: string;
+  /** The secret with Google's client, as the AWS CLI prints it. */
+  google?: string;
   /** The account's Lambda limit. */
   limit?: string;
   /** Whether SES has verified the domain, and let the account out of its sandbox. */
@@ -38,11 +40,11 @@ function deploy(
     writeFileSync(path.join(dir, "bin", name), `#!/usr/bin/env bash\n${body}\n`);
     chmodSync(path.join(dir, "bin", name), 0o755);
   };
-  stub("aws", `case "$*" in *describe-db-clusters*) ${cluster} ;; *WebUrl*) echo ${live.url ?? "https://d1.cloudfront.net"} ;; *UserPoolId*) echo pool ;; *get-user-pool-mfa-config*) echo ${live.passkeys ?? (live.url ?? "https://d1.cloudfront.net").slice(8)} ;; *PIVOT_PLAN*) echo ${live.plan ?? "own"} ;; *get-caller-identity*) echo ${live.account ?? "111122223333"} ;; *get-account-settings*) echo ${live.limit ?? "1000"} ;; *get-email-identity*"--email-identity example.com "*) echo ${live.verified ?? "True"} ;; *"sesv2 get-account "*) echo ${live.production ?? "True"} ;; *list-hosted-zones*) echo /hostedzone/Z1 ;; *CertificateArn*) echo arn:cert ;; *) ${stack} ;; esac`);
+  stub("aws", `case "$*" in *describe-db-clusters*) ${cluster} ;; *WebUrl*) echo ${live.url ?? "https://d1.cloudfront.net"} ;; *UserPoolId*) echo pool ;; *get-user-pool-mfa-config*) echo ${live.passkeys ?? (live.url ?? "https://d1.cloudfront.net").slice(8)} ;; *PIVOT_PLAN*) echo ${live.plan ?? "own"} ;; *get-caller-identity*) echo ${live.account ?? "111122223333"} ;; *get-account-settings*) echo ${live.limit ?? "1000"} ;; *get-email-identity*"--email-identity example.com "*) echo ${live.verified ?? "True"} ;; *"sesv2 get-account "*) echo ${live.production ?? "True"} ;; *get-secret-value*) printf '%s\\n' '${live.google ?? 'v-1\t{"client_id": "i", "client_secret": "s"}'}' ;; *list-hosted-zones*) echo /hostedzone/Z1 ;; *AuthCertificateArn*) echo arn:auth ;; *CertificateArn*) echo arn:cert ;; *) ${stack} ;; esac`);
   stub("bun", "exit 0");
   stub("git", `case "$1" in status) printf %s "${live.changes ?? ""}" ;; *) ${live.tag ? `echo ${live.tag}` : "exit 128"} ;; esac`);
-  stub("bunx", `echo "$* \${PIVOT_DB_NAME-new} \${PIVOT_DB_ADMIN-new}\${PIVOT_API_RESERVE+ reserve=\$PIVOT_API_RESERVE}" >"${dir}/ran"`);
-  const env = { PATH: `${dir}/bin:${process.env.PATH}`, PIVOT_DB_NAME: "stray", PIVOT_API_RESERVE: "stray", ...setting };
+  stub("bunx", `echo "$* \${PIVOT_DB_NAME-new} \${PIVOT_DB_ADMIN-new}\${PIVOT_API_RESERVE+ reserve=\$PIVOT_API_RESERVE}\${PIVOT_GOOGLE_SECRET_VERSION+ google=\$PIVOT_GOOGLE_SECRET_VERSION}" >"${dir}/ran"`);
+  const env = { PATH: `${dir}/bin:${process.env.PATH}`, PIVOT_DB_NAME: "stray", PIVOT_API_RESERVE: "stray", PIVOT_GOOGLE_SECRET_VERSION: "stray", ...setting };
   execFileSync("bash", ["scripts/app.sh", "deploy"], { cwd: dir, env, stdio: "pipe", input: live.typed ?? "" });
   return readFileSync(path.join(dir, "ran"), "utf8").trim();
 }
@@ -146,6 +148,16 @@ describe("app.sh", () => {
     assert.throws(() => over(from, { production: "False" }), /out of the sandbox: False[^]*leave STEPHEN_MAIL_FROM out/);
     assert.throws(() => over(from, { verified: "False" }), /domain verified: False/);
     for (const off of ["", "none"]) assert.match(over({ STEPHEN_MAIL_FROM: off }, { production: "False" }), /^cdk deploy Pivot /);
+  });
+
+  it("hands over Google's secret by its version, with a certificate for Cognito's address", () => {
+    const on = { STEPHEN_PLAN: "free", STEPHEN_DOMAIN: "app.example.com", STEPHEN_GOOGLE_SECRET: "stephen/google" };
+    const live = { tag: "v1.9.0", plan: "free", url: "https://app.example.com" };
+    assert.match(over(on, live), /CertificateArn=arn:cert --parameters AuthCertificateArn=arn:auth .* google=v-1$/);
+    assert.throws(() => over(on, { ...live, google: 'v-1\t{"client_id": "i"}' }), /must be \{"client_id"/);
+    assert.throws(() => over({ ...on, STEPHEN_PLAN: "own" }), /needs STEPHEN_PLAN=free and STEPHEN_DOMAIN/);
+    assert.throws(() => over({ ...on, STEPHEN_DOMAIN: "none" }, live), /needs STEPHEN_PLAN=free and STEPHEN_DOMAIN/);
+    assert.doesNotMatch(over({ ...on, STEPHEN_GOOGLE_SECRET: "none" }, live), /google|auth/);
   });
 
   it("puts only a clean release on the free plan, but any code on a test stack", () => {

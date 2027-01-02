@@ -4,14 +4,14 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { readBuild } from "../lib/build";
 import { CertStack } from "../lib/cert-stack";
-import { appConfig, appDomain, dbNames, dbSize, passkeyDomain, plan, region, signUps, stackName } from "../lib/config";
+import { appConfig, appDomain, authDomain, dbNames, dbSize, passkeyDomain, plan, region, signUps, stackName } from "../lib/config";
 import { PivotStack } from "../lib/pivot-stack";
 
 const app = new App();
 const root = path.join(__dirname, "..", "..");
 const lambdaDir = (name: string) => path.join(root, "services", "target", "lambda", name);
 
-for (const name of ["api", "worker", "ops", "importer", "live"]) {
+for (const name of ["api", "worker", "ops", "importer", "live", "signup"]) {
   if (!existsSync(path.join(lambdaDir(name), "bootstrap"))) {
     throw new Error(`Missing ${lambdaDir(name)}/bootstrap. Run: bun run build:lambdas`);
   }
@@ -35,6 +35,7 @@ if (domainName) {
   new CertStack(app, `${name}-${env.region}-Cert`, {
     env: { ...env, region: "us-east-1" },
     domainName,
+    authDomain: cfg.google && authDomain(domainName),
     description: `${cfg.product}: certificate for ${domainName}`,
   });
 }
@@ -47,6 +48,7 @@ new PivotStack(app, name, {
   opsCodeDir: lambdaDir("ops"),
   importerCodeDir: lambdaDir("importer"),
   liveCodeDir: lambdaDir("live"),
+  signupCodeDir: lambdaDir("signup"),
   siteDir,
   domainName,
   passkeyDomain: passkeyDomain(domainName),

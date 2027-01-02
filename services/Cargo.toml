@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["api", "db", "github", "importer", "jira", "live", "ops", "push", "trackers", "worker"]
+members = ["api", "db", "github", "importer", "jira", "live", "ops", "push", "signup", "trackers", "worker"]
 
 [workspace.package]
 edition = "2024"

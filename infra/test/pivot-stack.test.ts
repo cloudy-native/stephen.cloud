@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { CertStack } from "../lib/cert-stack";
-import { alarmEmail, appConfig, appDomain, dbSize, mailFrom, passkeyDomain, plan, region, reserveApi, signUps, stackName, type DbNames, type DbSize, type Plan, type SignUps } from "../lib/config";
+import { alarmEmail, appConfig, appDomain, authDomain, dbSize, googleClient, mailFrom, passkeyDomain, plan, region, reserveApi, signUps, stackName, type DbNames, type DbSize, type Plan, type SignUps } from "../lib/config";
 import { SPA_REWRITE } from "../lib/constructs/web";
 import { PivotStack } from "../lib/pivot-stack";
 
@@ -35,6 +35,7 @@ function synth(
     opsCodeDir: fakeDir("bootstrap"),
     importerCodeDir: fakeDir("bootstrap"),
     liveCodeDir: fakeDir("bootstrap"),
+    signupCodeDir: fakeDir("bootstrap"),
     siteDir: fakeDir("index.html"),
     domainName,
     passkeyDomain,
@@ -457,6 +458,100 @@ describe("PivotStack", () => {
     // The switch must not touch anything else about the pool: replacing it would lose every account.
     const rest = ({ AdminCreateUserConfig, ...others }: any) => others;
     assert.deepEqual(rest(pool(t)), rest(pool(open)));
+  });
+
+  describe("with Google", () => {
+    const withGoogle = (...args: Parameters<typeof synth>): Template => {
+      process.env.STEPHEN_GOOGLE_SECRET = "stephen/google";
+      process.env.PIVOT_GOOGLE_SECRET_VERSION = "v-1";
+      try {
+        return synth(...args);
+      } finally {
+        delete process.env.STEPHEN_GOOGLE_SECRET;
+        delete process.env.PIVOT_GOOGLE_SECRET_VERSION;
+      }
+    };
+    const hosted = (s?: SignUps) => withGoogle("Stephen-hosted", "us-east-1", "app.example.com", undefined, undefined, "free", s);
+    const g = hosted();
+    const one = (tpl: Template, type: string): any => {
+      const all = Object.values(tpl.findResources(type));
+      assert.equal(all.length, 1, type);
+      return all[0];
+    };
+
+    it("is only on a hosted stack that names the secret", () => {
+      assert.equal(googleClient({}), undefined);
+      assert.equal(googleClient({ STEPHEN_GOOGLE_SECRET: "none" }), undefined);
+      assert.deepEqual(googleClient({ STEPHEN_GOOGLE_SECRET: " stephen/google " }), { secret: "stephen/google", version: undefined });
+      assert.throws(() => googleClient({ STEPHEN_GOOGLE_SECRET: '{"client_id": "x"}' }), /name of a secret/);
+      assert.throws(() => withGoogle("Stephen", "us-east-1", "app.example.com"), /needs STEPHEN_PLAN=free/);
+      assert.throws(() => withGoogle("Stephen-hosted", "us-east-1", undefined, undefined, undefined, "free"), /STEPHEN_DOMAIN/);
+      for (const type of ["AWS::Cognito::UserPoolDomain", "AWS::Cognito::UserPoolIdentityProvider", "AWS::Cognito::ManagedLoginBranding"]) t.resourceCountIs(type, 0);
+      assert.equal(one(t, "AWS::Cognito::UserPool").Properties.LambdaConfig, undefined);
+    });
+
+    it("reads the client from Secrets Manager, and asks Google for the address and whether it is verified", () => {
+      const p = one(g, "AWS::Cognito::UserPoolIdentityProvider").Properties;
+      assert.equal(p.ProviderDetails.client_id, "{{resolve:secretsmanager:stephen/google:SecretString:client_id::v-1}}");
+      assert.equal(p.ProviderDetails.client_secret, "{{resolve:secretsmanager:stephen/google:SecretString:client_secret::v-1}}");
+      assert.equal(p.ProviderDetails.authorize_scopes, "openid email");
+      assert.deepEqual(p.AttributeMapping, { email: "email", email_verified: "email_verified" });
+    });
+
+    it("lets the browser client use the code flow with Google, back to the app alone", () => {
+      const client = one(g, "AWS::Cognito::UserPoolClient");
+      const p = client.Properties;
+      assert.deepEqual(p.AllowedOAuthFlows, ["code"]);
+      assert.deepEqual(p.AllowedOAuthScopes, ["openid", "email"]);
+      assert.deepEqual(p.SupportedIdentityProviders, ["Google"]);
+      assert.deepEqual(p.CallbackURLs, ["https://app.example.com/oauth/callback"]);
+      assert.deepEqual(p.LogoutURLs, ["https://app.example.com/oauth/signed-out"]);
+      assert.equal(p.GenerateSecret, false);
+      assert.ok(p.ExplicitAuthFlows.includes("ALLOW_USER_SRP_AUTH"), "passwords still work");
+      assert.match(JSON.stringify(client.DependsOn), /Google/);
+    });
+
+    it("gives Cognito an address under the app's, which the app may call", () => {
+      assert.equal(authDomain("app.example.com"), "auth.app.example.com");
+      const domain = one(g, "AWS::Cognito::UserPoolDomain");
+      assert.equal(domain.Properties.Domain, "auth.app.example.com");
+      assert.deepEqual(domain.Properties.CustomDomainConfig.CertificateArn, { Ref: "AuthCertificateArn" });
+      assert.equal(domain.Properties.ManagedLoginVersion, 2);
+      const records = Object.entries(g.findResources("AWS::Route53::RecordSet"));
+      assert.deepEqual(records.map(([, r]) => `${r.Properties.Type} ${r.Properties.Name}`).sort(), [
+        "A app.example.com.", "A auth.app.example.com.", "AAAA app.example.com.", "AAAA auth.app.example.com.",
+      ]);
+      const above = records.filter(([, r]) => r.Properties.Name === "app.example.com.").map(([id]) => id);
+      assert.ok(above.every((id) => domain.DependsOn.includes(id)));
+      const csp = (tpl: Template) => JSON.stringify(one(tpl, "AWS::CloudFront::ResponseHeadersPolicy").Properties);
+      assert.match(csp(g), /connect-src[^;]* https:\/\/auth\.app\.example\.com /);
+      assert.doesNotMatch(csp(t), /https:\/\/auth\./);
+      const cert = new CertStack(new App(), "Stephen-us-east-1-Cert", { domainName: "app.example.com", authDomain: "auth.app.example.com" });
+      const certs = Template.fromStack(cert);
+      certs.resourceCountIs("AWS::CertificateManager::Certificate", 2);
+      certs.hasOutput("AuthCertificateArn", {});
+    });
+
+    it("asks a Lambda before each new account, and tells it whether sign-ups are open", () => {
+      const asked = (tpl: Template) => {
+        const id = one(tpl, "AWS::Cognito::UserPool").Properties.LambdaConfig.PreSignUp["Fn::GetAtt"][0];
+        return tpl.findResources("AWS::Lambda::Function")[id].Properties;
+      };
+      assert.equal(asked(g).Environment.Variables.SIGNUPS, "closed");
+      assert.equal(asked(hosted("open")).Environment.Variables.SIGNUPS, "open");
+      assert.equal(asked(g).Timeout, 5);
+      const policy: any = Object.entries(g.findResources("AWS::IAM::Policy")).find(([id]) => id.startsWith("SignUpAccounts"))![1];
+      const [allowed, ...more] = policy.Properties.PolicyDocument.Statement;
+      assert.deepEqual(more, []);
+      assert.deepEqual(allowed.Action, ["cognito-idp:ListUsers", "cognito-idp:AdminDeleteUser"]);
+      assert.match(JSON.stringify(allowed.Resource), /AuthUsers/);
+    });
+
+    it("changes nothing about the pool that would replace it", () => {
+      const rest = ({ LambdaConfig, ...others }: any) => others;
+      const without = synth("Stephen-hosted", "us-east-1", "app.example.com", undefined, undefined, "free");
+      assert.deepEqual(rest(one(g, "AWS::Cognito::UserPool").Properties), rest(one(without, "AWS::Cognito::UserPool").Properties));
+    });
   });
 
   it("answers on its CloudFront address without a domain", () => {

@@ -12,8 +12,27 @@ import QRCode from "qrcode";
 import { createSignal, For, Match, onSettled, Show, Switch } from "solid-js";
 import { errorText } from "./ui";
 
+/** What Settings says about signing in. Cognito has no passkeys or codes for an account that comes from a provider. */
+export function Security(props: { email: string; provider?: string }) {
+  return (
+    <Show when={props.provider} fallback={<SecondFactors email={props.email} />}>
+      {(provider) => (
+        <div class="security">
+          <h1>Security</h1>
+          <section class="card">
+            <h2>You sign in with {provider()}</h2>
+            <p>
+              Your password, passkeys and second step are in your {provider()} account. Stephen never sees them.
+            </p>
+          </section>
+        </div>
+      )}
+    </Show>
+  );
+}
+
 /** Second factors: an authenticator app (TOTP MFA) and/or passkeys. */
-export function Security(props: { email: string }) {
+function SecondFactors(props: { email: string }) {
   const [totpOn, setTotpOn] = createSignal<boolean>();
   const [setup, setSetup] = createSignal<{ qr: string; secret: string }>();
   const [code, setCode] = createSignal("");
