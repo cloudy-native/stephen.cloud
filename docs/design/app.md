@@ -438,8 +438,6 @@ case "image":
   return link(t.href, [t.text || t.href]);
 ```
 
-Every text that people and agents write goes through this one path: a task's description, notes, work log, steps and outcome, and a project's brief, rules, stage note, milestone and place descriptions and session summaries. `Markdown` in [Markdown.tsx](../../web/src/app/Markdown.tsx) shows a text. `MarkdownField` shows one that can be changed: it turns into its source when pressed, and back when left. What is stored, and what agents get over MCP, is always the source. Tooltips and one-line headlines show the plain text.
-
 The link helper permits HTTP, HTTPS and email links. An unsupported scheme leaves the reader with the label. Code and tables wrap to fit the drawer.
 
 The deployed [content security policy](../../infra/lib/constructs/web.ts) adds a second check. It restricts scripts to the app’s own files and allows connections to the app, Cognito, the live socket and the configured file origin. Forms can submit to the app and GitHub for the [GitHub connection](github.md). The theme script runs from [theme.js](../../web/public/theme.js) before first paint, keeping startup compatible with the restriction on inline scripts.
@@ -458,12 +456,6 @@ These two rules in [pivot.css](../../web/src/app/pivot.css) give the title the f
 A row without the button still reserves its place. Needs you steps keep their own answer controls. Links and artifacts use the same alignment technique. In a narrow list, the title gets its own line and can wrap to two lines. The full title remains available in the tooltip.
 
 The command bar has a similar problem. Its results align the icon, title, key and status or stage. Commands can put shortcuts in those last columns. On a phone the key and status move below the title.
-
-## Long lists on the Project tab
-
-A project can collect dozens of artifacts and sessions, and the boxes below them would be far down the page. `Few` in [Few.tsx](../../web/src/app/Few.tsx) draws milestones, places, artifacts, agent sessions and share links: the first ten rows, and a button with how many more there are. A milestone or place you just added shows even if it sorts below the tenth, so it doesn't seem to vanish. The task list and the board show everything, since dragging needs every row.
-
-Sessions are split before they are cut, so each group has its own ten. `GET /api/projects/{id}/sessions` gives each one the `state` [History](history.md#by-session) uses. `running` ones are **Active** and come first, also in the query, which returns at most 50. The rest are **Earlier**, including one that went quiet for an hour without wrapping up.
 
 ## Button sizes
 
