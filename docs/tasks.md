@@ -138,6 +138,9 @@ reads first. Below are milestones, where you change a name, a date or what done 
 dropped. Then **places** (where the work lives, which is how an agent finds the project), artifacts and past agent sessions.
 [Milestones](milestones.md) says how to use them.
 
+The brief, the rules and what done looks like for a milestone show their [Markdown](#open-a-task), as do the notes on places,
+session summaries and the reason a project is paused. Press a text, or **Edit**, to change it.
+
 ## Share a project
 
 **Share**, on the **Project** tab, makes a link that lets anyone who has it read the project, without an account. They can't

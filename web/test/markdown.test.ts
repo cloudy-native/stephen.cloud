@@ -29,3 +29,8 @@ test("HTML stays text", () => {
   expect(md("<script>alert(1)</script>")).toBe("<p>‹script>alert(1)‹/script></p>");
   expect(md("Tom &amp; &lt;b&gt;")).toBe("<p>Tom & ‹b></p>");
 });
+
+test("a project's brief and rules", () => {
+  expect(md("**Tide** plays\n\n- VST3\n- AU")).toBe("<p><strong>Tide</strong> plays</p><ul><li>VST3</li><li>AU</li></ul>");
+  expect(md("## House rules\n\n1. Never `git push --tags`")).toBe("<h4>House rules</h4><ol><li>Never <code>git push --tags</code></li></ol>");
+});

@@ -438,6 +438,8 @@ case "image":
   return link(t.href, [t.text || t.href]);
 ```
 
+Every text that people and agents write goes through this one path: a task's description, notes, work log, steps and outcome, and a project's brief, rules, stage note, milestone and place descriptions and session summaries. `Markdown` in [Markdown.tsx](../../web/src/app/Markdown.tsx) shows a text. `MarkdownField` shows one that can be changed: it turns into its source when pressed, and back when left. What is stored, and what agents get over MCP, is always the source. Tooltips and one-line headlines show the plain text.
+
 The link helper permits HTTP, HTTPS and email links. An unsupported scheme leaves the reader with the label. Code and tables wrap to fit the drawer.
 
 The deployed [content security policy](../../infra/lib/constructs/web.ts) adds a second check. It restricts scripts to the app’s own files and allows connections to the app, Cognito, the live socket and the configured file origin. Forms can submit to the app and GitHub for the [GitHub connection](github.md). The theme script runs from [theme.js](../../web/public/theme.js) before first paint, keeping startup compatible with the restriction on inline scripts.
