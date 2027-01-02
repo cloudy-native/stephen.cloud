@@ -243,6 +243,46 @@ pub async fn finish<T>(tx: Box<dyn Tx>, r: Result<T>) -> Result<T> {
     }
 }
 
+/// The longest JSON text, in bytes, that `query_large` takes in one reply. Escaped inside the Data API's own JSON it at
+/// most doubles, which stays under 1 MiB.
+const WHOLE: usize = 500_000;
+/// Characters in each piece of a longer one: under 1 MiB even if every character takes 4 bytes.
+const PIECE: usize = 250_000;
+
+/// `Tx::query` for one JSON text that may pass the 1 MiB the Data API returns for a statement. A long one is built once,
+/// kept in a setting that ends with the transaction, and read in pieces, so it is still one moment's data. `sql` selects
+/// one column.
+pub async fn query_large(tx: &mut dyn Tx, sql: &str, params: Params<'_>) -> Result<Option<String>> {
+    // No JSON starts with '~'.
+    let first = tx
+        .query(
+            &format!(
+                "WITH reply AS MATERIALIZED (SELECT ({sql}) AS v)
+                 SELECT CASE WHEN octet_length(v) > {WHOLE}
+                   THEN '~' || length(set_config('app.reply', v, true)) ELSE v END FROM reply"
+            ),
+            params,
+        )
+        .await?;
+    let Some(chars) = first.as_deref().and_then(|v| v.strip_prefix('~')) else {
+        return Ok(first);
+    };
+    let chars: usize = chars
+        .parse()
+        .map_err(|_| Error::Other(format!("bad reply length: {chars}")))?;
+    let mut whole = String::with_capacity(chars);
+    for from in (1..=chars).step_by(PIECE) {
+        let piece = tx
+            .query(
+                "SELECT substr(current_setting('app.reply'), CAST(:from AS integer), CAST(:n AS integer))",
+                &[("from", p(from)), ("n", p(PIECE))],
+            )
+            .await?;
+        whole.push_str(&piece.unwrap_or_default());
+    }
+    Ok(Some(whole))
+}
+
 /// Parse a JSON text result.
 pub fn json<T: serde::de::DeserializeOwned>(s: Option<String>) -> Result<T> {
     let s = s.ok_or(Error::NotFound)?;

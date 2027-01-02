@@ -50,6 +50,7 @@ sequenceDiagram
   until someone adds it there. A test holds the list. Left out are the brief and rules, notes, the work log, [files](attachments.md), places,
   artifacts, sessions, costs, people, what a Needs you step asks and where, GitHub's status and builds, links that aren't web
   addresses, blocks from other projects, and every task about a [security alert](alerts.md).
+- **A large project is read in pieces**, [as the workspace is](../design.md#the-parts), so its size doesn't stop a link from opening.
 - **Text is shown as in the app**: Markdown from elements alone, and a picture is a link, so reading a task fetches nothing from
   elsewhere.
 - **Search engines** are told `noindex`, by the page and by a header on the answers. Answers are never cached (`no-store`).

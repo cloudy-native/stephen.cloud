@@ -1,7 +1,7 @@
 //! Server side of the SPA's `Repository` interface (web/src/data/repo.ts).
 //! Queries return JSON already in the SPA's shape.
 
-use crate::{Db, Error, Result, Tx, finish, json, p, pivot, seed};
+use crate::{Db, Error, Result, Tx, finish, json, p, pivot, query_large, seed};
 use serde::Deserialize;
 use serde_json::Value;
 use uuid::Uuid;
@@ -219,7 +219,8 @@ macro_rules! in_ws {
 pub async fn snapshot(db: &Db, ctx: Ctx) -> Result<Value> {
     in_ws!(db, ctx, |tx| async {
         json(
-            tx.query(
+            query_large(
+                tx,
                 "SELECT CAST(jsonb_build_object(
                    'me', CAST(:me AS uuid),
                    'projects', COALESCE((SELECT jsonb_agg(project_json(p) ORDER BY p.key) FROM projects p), '[]'),

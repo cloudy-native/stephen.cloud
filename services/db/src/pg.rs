@@ -7,6 +7,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio_postgres::{Client, NoTls, types::ToSql};
 
+/// The most the Data API returns for one statement: 1 MiB.
+const MAX_REPLY: usize = 1024 * 1024;
+
 /// One connection per transaction, or kept ones (`pooled`).
 pub struct Pg {
     url: String,
@@ -145,6 +148,16 @@ async fn first(client: &Client, sql: &str, params: Params<'_>) -> Result<(Option
         Some(r) if !r.is_empty() => r.try_get::<_, Option<String>>(0).map_err(map)?,
         _ => None,
     };
+    // As the Data API: the reply is JSON, so quotes and backslashes in the text take two bytes.
+    let size = v.as_ref().map_or(0, |v| {
+        v.len() + v.bytes().filter(|b| matches!(b, b'"' | b'\\')).count()
+    });
+    if size > MAX_REPLY {
+        return Err(Error::Other(
+            "BadRequestException: Database returned more than the allowed response size limit"
+                .into(),
+        ));
+    }
     Ok((v, n))
 }
 
