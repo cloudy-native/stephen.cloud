@@ -16,6 +16,7 @@ import { anyGate, GateMark } from "./WorkspaceGates";
 import { ProjectTabs, badgeError, BadgeEditor, Icon, PriorityIcon, ProjBadge, relDay, relTime, StagePill, StatusPill, TypeIcon } from "./bits";
 import { Changes } from "./Changes";
 import { ExportButtons } from "./Export";
+import { Markdown, MarkdownField } from "./Markdown";
 import { Shares } from "./Shares";
 import { SortedBy } from "./TaskFields";
 import {
@@ -79,10 +80,11 @@ export function ProjectView(props: { project: Project }) {
         />
       </header>
       <Show when={p().stageNote && ["paused", "abandoned", "retired"].includes(p().stage)}>
-        <p class="stagenote">
-          <b>{STAGE_LABEL[p().stage]}:</b> {p().stageNote}
+        <div class="stagenote">
+          <b>{STAGE_LABEL[p().stage]}</b>
           <Show when={p().wakeOn}>{(w) => <> · wakes {relDay(w(), today())}</>}</Show>
-        </p>
+          <Markdown text={p().stageNote} />
+        </div>
       </Show>
       <Show when={tab() === "work" || tab() === "board"}>
         <MilestoneStrip project={p()} />
@@ -631,17 +633,15 @@ function MilestoneRow(props: { milestone: Milestone; open: number }) {
         <option value="done">Done</option>
         <option value="dropped">Dropped</option>
       </select>
-      <textarea
-        rows={1}
+      <MarkdownField
+        id={m().id}
         class="msdesc"
-        aria-label={`What done looks like for ${m().name}`}
+        label={`What done looks like for ${m().name}`}
         placeholder="What does done look like?"
-        maxlength="2000"
-        value={m().description}
-        onChange={(e) => {
-          const v = e.currentTarget.value.trim();
-          if (v !== m().description) updateMilestone(m().id, { description: v });
-        }}
+        rows={1}
+        maxlength={2000}
+        text={m().description}
+        save={(v) => v.trim() !== m().description && updateMilestone(m().id, { description: v.trim() })}
       />
       <Show when={milestoneArtifacts(m().id).length}>
         <CameOut artifacts={milestoneArtifacts(m().id)} />
@@ -691,12 +691,32 @@ function About(props: { project: Project }) {
           onShort={saveShort}
           onColor={(c) => c !== p().color && updateProject(p().id, { color: c })}
         />
-        <h2>Brief</h2>
-        <p class="muted small">What it is and why. Every agent session reads this first (MCP checkin).</p>
-        <textarea rows={6} value={p().brief} onBlur={(e) => e.currentTarget.value !== p().brief && updateProject(p().id, { brief: e.currentTarget.value })} />
-        <h2>Rules</h2>
-        <p class="muted small">Standing instructions for agents: “never push tags”, “batch CI runs”.</p>
-        <textarea rows={4} value={p().rules} onBlur={(e) => e.currentTarget.value !== p().rules && updateProject(p().id, { rules: e.currentTarget.value })} />
+        <MarkdownField
+          id={p().id}
+          label="Brief"
+          head={(edit) => (
+            <>
+              <h2>Brief {edit}</h2>
+              <p class="muted small">What it is and why. Every agent session reads this first (MCP checkin). Markdown works.</p>
+            </>
+          )}
+          rows={6}
+          text={p().brief}
+          save={(brief) => updateProject(p().id, { brief })}
+        />
+        <MarkdownField
+          id={p().id}
+          label="Rules"
+          head={(edit) => (
+            <>
+              <h2>Rules {edit}</h2>
+              <p class="muted small">Standing instructions for agents: “never push tags”, “batch CI runs”. Markdown works.</p>
+            </>
+          )}
+          rows={4}
+          text={p().rules}
+          save={(rules) => updateProject(p().id, { rules })}
+        />
         <label class="field inline">
           <span>Idle window</span>
           <input
@@ -751,7 +771,7 @@ function About(props: { project: Project }) {
               <li>
                 <span class="kind">{PLACE_LABEL[x.kind]}</span>
                 <code class="ellipsis">{x.location}</code>
-                <span class="muted small">{x.description}</span>
+                <Markdown class="muted small" text={x.description} />
                 <Show when={Object.keys(x.paths).length}>
                   <span class="muted small">
                     {Object.entries(x.paths)
@@ -853,7 +873,7 @@ function About(props: { project: Project }) {
                     {s.endedAt ? "" : " · running"}
                   </span>
                   <Show when={s.summary}>
-                    <p>{s.summary}</p>
+                    <Markdown text={s.summary} />
                   </Show>
                 </li>
               )}

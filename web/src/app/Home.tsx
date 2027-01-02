@@ -8,6 +8,7 @@ import { DemoNote, DemoOffer } from "./DemoProjects";
 import { DoneButton } from "./DoneButton";
 import { focusNav } from "./focus";
 import { GetStarted } from "./GetStarted";
+import { Markdown } from "./Markdown";
 import { CardMilestone, ComingUp, editDate, showTasks } from "./Milestones";
 import { Recent } from "./Recent";
 import { Step } from "./Step";
@@ -336,7 +337,7 @@ export function ProjectShelf(props: { kind: "ideas" | "shelf" }) {
                     </button>
                   </div>
                   <Show when={p.stageNote || p.brief}>
-                    <p class="muted">{p.stageNote || p.brief.split("\n")[0]}</p>
+                    <Markdown class="muted" text={p.stageNote || p.brief.trim().split("\n")[0]!} />
                   </Show>
                 </li>
               )}

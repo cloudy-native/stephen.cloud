@@ -8,7 +8,7 @@ import { AttachButton, createDrafts, DraftList, FileList, send, takesFiles } fro
 import { BuildForm, BuildLine } from "./Builds";
 import { TaskHistory } from "./Changes";
 import { GateJoin } from "./Gates";
-import { Markdown } from "./Markdown";
+import { Markdown, MarkdownField } from "./Markdown";
 import { DoneButton } from "./DoneButton";
 import { MilestoneNote, shortDate } from "./Milestones";
 import { undoTyping } from "./focus";
@@ -372,53 +372,17 @@ export function IssuePanel(props: { id: string }) {
 
 /** The description as it reads; press it, or Edit, to change its Markdown. */
 function Description(props: { issue: Issue; set: (p: IssuePatch, label?: string) => unknown }) {
-  /** The task being edited, so that moving on to another one shows that one. */
-  const [editing, setEditing] = createSignal<string | null>(null);
-  let field: HTMLTextAreaElement | undefined;
-  const open = () => editing() === props.issue.id || !props.issue.description.trim();
-  const edit = () => {
-    setEditing(props.issue.id);
-    flush();
-    field?.focus();
-  };
   return (
     <section class="description">
-      <h3>
-        Description{" "}
-        <Show when={!open()}>
-          <button class="link small" aria-label="Edit description" onClick={edit}>
-            Edit
-          </button>
-        </Show>
-      </h3>
-      <Show
-        when={open()}
-        fallback={
-          <div
-            class="mdview"
-            onClick={(e) => {
-              // Following a link or selecting text isn't asking to edit.
-              if (!(e.target as HTMLElement).closest("a") && getSelection()?.isCollapsed !== false) edit();
-            }}
-          >
-            <Markdown text={props.issue.description} />
-          </div>
-        }
-      >
-        <textarea
-          ref={(el) => (field = el)}
-          rows={5}
-          aria-label="Description"
-          value={props.issue.description}
-          placeholder="Context for you and your agents. Markdown works."
-          onFocus={() => setEditing(props.issue.id)}
-          onBlur={(e) => {
-            const v = e.currentTarget.value;
-            setEditing(null);
-            if (v !== props.issue.description) props.set({ description: v }, `${props.issue.key} description edited`);
-          }}
-        />
-      </Show>
+      <MarkdownField
+        id={props.issue.id}
+        label="Description"
+        head={(edit) => <h3>Description {edit}</h3>}
+        rows={5}
+        text={props.issue.description}
+        placeholder="Context for you and your agents. Markdown works."
+        save={(description) => props.set({ description }, `${props.issue.key} description edited`)}
+      />
     </section>
   );
 }

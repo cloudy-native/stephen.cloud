@@ -7,6 +7,7 @@ import { ProjBadge, relDay } from "./bits";
 import { Entries, Offline } from "./Changes";
 import { animateHistory, NOTHING } from "./motion";
 import { clock } from "./clock";
+import { Markdown } from "./Markdown";
 import { Reached } from "./Milestones";
 import { db, me, openIssue, repo, savedAt, toast, today } from "./store";
 
@@ -362,7 +363,7 @@ function Item(props: { item: HistoryItem; waits: Wait[]; zone: string; open: Rea
       </button>
       <Show when={isOpen()}>
         <div class="rvbody">
-          <Show when={rest()}>{(s) => <p class="rvsum">{s()}</p>}</Show>
+          <Show when={rest()}>{(s) => <Markdown class="rvsum" text={s()} />}</Show>
           <For each={byTask(it())} keyed={(t) => t.id}>
             {(t) => <Task task={t()} zone={props.zone} open={props.open.has(`${it().id}/${t().id}`)} toggle={() => props.toggle(`${it().id}/${t().id}`)} />}
           </For>

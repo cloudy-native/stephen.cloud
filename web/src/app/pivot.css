@@ -26,6 +26,7 @@
 .box h2 { margin: 0; font-size: 15px; }
 .box h3, .box .sub { margin: 6px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .box p { margin: 0; }
+.box .md > :not(:last-child) { margin-bottom: 8px; }
 .box textarea { width: 100%; }
 .box .count { font-size: 12px; color: var(--muted); background: var(--hover); border-radius: 10px; padding: 0 8px; }
 .homegrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 16px; align-items: start; }
@@ -134,6 +135,9 @@ ul.plain .copybtn { position: relative; inset: auto; flex: none; }
 .msrow :is(input, textarea) { border: 1px solid transparent; background: transparent; padding: 3px 6px; }
 .msrow :is(input, textarea):is(:hover, :focus) { border-color: var(--field-edge); }
 .msname { font-weight: 700; field-sizing: content; min-width: 60px; max-width: 100%; }
+.msrow .mdview.msdesc { min-width: 0; margin: 0; padding: 2px 6px; }
+.box .mdview { margin: 0 -8px; }
+.mdview > .link { margin: 2px 0 0; }
 .msrow .msdesc { flex: 1 0 100%; min-width: 0; font-size: 13px; field-sizing: content; min-height: 0; resize: none; }
 .mstone { display: inline-flex; min-width: 0; max-width: 190px; white-space: pre; font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
 .msnm { overflow: hidden; text-overflow: ellipsis; }
@@ -173,8 +177,8 @@ ul.plain .copybtn { position: relative; inset: auto; flex: none; }
 .about { grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); }
 .field.inline { display: flex; align-items: center; gap: 8px; }
 .field.inline input { width: 80px; }
-ul.plain li { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); min-width: 0; flex-wrap: wrap; }
-ul.plain li:last-child { border-bottom: 0; }
+ul.plain > li { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); min-width: 0; flex-wrap: wrap; }
+ul.plain > li:last-child { border-bottom: 0; }
 ul.plain .kind { font-size: 11px; text-transform: uppercase; color: var(--muted); min-width: 70px; }
 /* Links and artifacts of a task, in columns: kind, title, state, button. What else is known goes under the title. */
 ul.lined { display: grid; grid-template-columns: minmax(70px, auto) minmax(0, 1fr) auto auto; column-gap: 8px; }
@@ -186,8 +190,8 @@ ul.lined .lozenge { grid-column: 3; }
 ul.lined li > button:last-child, ul.lined .copybtn { grid-column: 4; }
 ul.lined .under { grid-area: 2 / 2 / auto / -1; }
 ul.lined span.under { display: flex; flex-wrap: wrap; gap: 0 8px; }
-ul.sessions li { display: grid; gap: 2px; }
-ul.sessions p { font-size: 13px; }
+ul.sessions > li { display: grid; gap: 2px; }
+ul.sessions .md { font-size: 13px; }
 .inlineform { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .inlineform input:not([type=date]) { flex: 1; min-width: 120px; }
 .box.danger { border-color: color-mix(in srgb, var(--danger) 40%, var(--edge)); }
@@ -394,7 +398,7 @@ ul.sessions p { font-size: 13px; }
 .rvtags .good { background: var(--s-done); color: var(--s-done-fg); }
 .rvtags .wait { background: light-dark(#fff1e0, #3a2613); color: var(--wait); }
 .rvbody { margin: 2px 0 8px 84px; padding: 4px 0; background: var(--card); border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
-.rvsum { margin: 0; padding: 8px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rvsum { padding: 8px 14px; }
 .rvnote { margin: 0; padding: 8px 14px; }
 .rvtask { padding: 9px 14px; display: grid; gap: 1px; border-radius: 0; font-weight: 550; overflow-wrap: anywhere; }
 .rvtask .small { font-weight: 400; }
@@ -499,7 +503,7 @@ div.rvtask { position: relative; }
   .cmdlist .keyed .state { grid-column: 3 / -1; justify-self: end; }
   .settings section > * { min-width: 0; }
   .inlineform > * { max-width: 100%; }
-  ul.plain li > * { min-width: 0; overflow-wrap: anywhere; }
+  ul.plain > li > * { min-width: 0; overflow-wrap: anywhere; }
   .changes.costs { padding-inline: 10px; }
   .costs th, .costs td { padding-inline: 3px; }
   .cmdk footer .keys { display: none; }
