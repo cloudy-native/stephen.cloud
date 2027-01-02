@@ -137,7 +137,7 @@ ul.plain .copybtn { position: relative; inset: auto; flex: none; }
 .msname { font-weight: 700; field-sizing: content; min-width: 60px; max-width: 100%; }
 .msrow .mdview.msdesc { min-width: 0; margin: 0; padding: 2px 6px; }
 .box .mdview { margin: 0 -8px; }
-.mdview > .link { margin: 2px 0 0; }
+.mdview > button.link { margin: 2px 0 0; padding-inline: 0; }
 .msrow .msdesc { flex: 1 0 100%; min-width: 0; font-size: 13px; field-sizing: content; min-height: 0; resize: none; }
 .mstone { display: inline-flex; min-width: 0; max-width: 190px; white-space: pre; font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
 .msnm { overflow: hidden; text-overflow: ellipsis; }
@@ -190,6 +190,8 @@ ul.lined .lozenge { grid-column: 3; }
 ul.lined li > button:last-child, ul.lined .copybtn { grid-column: 4; }
 ul.lined .under { grid-area: 2 / 2 / auto / -1; }
 ul.lined span.under { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.more { justify-self: start; }
+button.link.more { padding-inline: 0; }
 ul.sessions > li { display: grid; gap: 2px; }
 ul.sessions .md { font-size: 13px; }
 .inlineform { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }

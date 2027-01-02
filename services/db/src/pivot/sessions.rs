@@ -127,14 +127,16 @@ pub async fn end_session(
     })
 }
 
+/// The newest sessions, those at work first: however old, they are never cut off. `state` is the one History shows.
 pub async fn sessions(db: &Db, ctx: Ctx, project: Option<Uuid>) -> Result<Value> {
     in_ws!(db, ctx, |tx| async {
         json(
             tx.query(
-                "SELECT CAST(COALESCE(jsonb_agg(session_json(s) ORDER BY s.started_at DESC), '[]') AS text)
-                 FROM (SELECT * FROM sessions
-                   WHERE CAST(:project AS uuid) IS NULL OR project_id = CAST(:project AS uuid)
-                   ORDER BY started_at DESC LIMIT 50) s",
+                "SELECT CAST(COALESCE(jsonb_agg(session_json(x.s) || jsonb_build_object('state', x.state)
+                   ORDER BY x.state = 'running' DESC, (x.s).started_at DESC), '[]') AS text)
+                 FROM (SELECT s, session_state(s) AS state FROM sessions s
+                   WHERE CAST(:project AS uuid) IS NULL OR s.project_id = CAST(:project AS uuid)
+                   ORDER BY session_state(s) = 'running' DESC, s.started_at DESC LIMIT 50) x",
                 &[("project", project.map(|u| u.to_string()))],
             )
             .await?,

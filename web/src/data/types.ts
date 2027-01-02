@@ -311,6 +311,8 @@ export interface Session {
   costUsd: number | null;
   startedAt: string;
   endedAt: string | null;
+  /** As in History: running was heard from in the last hour. In a project's list, from the server only. */
+  state?: "wrapped" | "running" | "stopped";
 }
 
 export interface IssueLinkRef {

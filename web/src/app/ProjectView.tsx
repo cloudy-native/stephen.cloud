@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
-import type { Issue, IssuePatch, Milestone, PlaceKind, Project, Status } from "../data/types";
+import type { Issue, IssuePatch, Milestone, PlaceKind, Project, Session, Status } from "../data/types";
 import { groupLanes, lane, type Lane } from "../data/board";
+import { bySession } from "../data/few";
 import { fieldOf } from "../data/fields";
 import { isFiltering, matches } from "../data/filter";
 import { byDue } from "../data/rules";
@@ -16,6 +17,7 @@ import { anyGate, GateMark } from "./WorkspaceGates";
 import { ProjectTabs, badgeError, BadgeEditor, Icon, PriorityIcon, ProjBadge, relDay, relTime, StagePill, StatusPill, TypeIcon } from "./bits";
 import { Changes } from "./Changes";
 import { ExportButtons } from "./Export";
+import { Few } from "./Few";
 import { Markdown, MarkdownField } from "./Markdown";
 import { Shares } from "./Shares";
 import { SortedBy } from "./TaskFields";
@@ -650,6 +652,20 @@ function MilestoneRow(props: { milestone: Milestone; open: number }) {
   );
 }
 
+function SessionRow(props: { session: Session }) {
+  const s = () => props.session;
+  const facts = () => [s().model, s().device, s().branch, relTime(s().startedAt), s().costUsd == null ? "" : `$${s().costUsd!.toFixed(2)}`, s().state === "stopped" ? "didn’t wrap up" : ""];
+  return (
+    <li>
+      <b>{s().agent || "Agent"}</b>
+      <span class="muted small">{facts().filter(Boolean).join(" · ")}</span>
+      <Show when={s().summary}>
+        <Markdown text={s().summary} />
+      </Show>
+    </li>
+  );
+}
+
 /** The Project tab: badge, brief, rules, idle window, milestones, places, artifacts, sessions, lifecycle. */
 function About(props: { project: Project }) {
   const p = () => props.project;
@@ -660,6 +676,8 @@ function About(props: { project: Project }) {
   const milestones = () => Object.values(db.milestones).filter((m) => m.projectId === p().id).sort((a, b) => Number(b.state === "open") - Number(a.state === "open") || byDue(a, b));
   const places = () => Object.values(db.places).filter((x) => x.projectId === p().id);
   const artifacts = () => Object.values(db.artifacts).filter((a) => a.projectId === p().id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  /** The milestone or place just added here, which shows however long its list is. */
+  const [added, setAdded] = createSignal("");
   const [ms, setMs] = createSignal({ name: "", due: "" });
   const [pl, setPl] = createSignal({ kind: "local" as PlaceKind, location: "", description: "" });
   const [ar, setAr] = createSignal({ name: "", location: "", kind: "build" as (typeof ARTIFACT_KINDS)[number] });
@@ -744,16 +762,14 @@ function About(props: { project: Project }) {
       <section class="box">
         <h2>Milestones</h2>
         <p class="muted small">Outcomes this project is heading for: a version, a launch. A date is optional.</p>
-        <ul class="plain">
-          <For each={milestones()} keyed={(m) => m.id}>
-            {(m) => <MilestoneRow milestone={m()} open={projectIssues(p().id).filter((i) => i.milestoneId === m().id && isOpen(i.status)).length} />}
-          </For>
-        </ul>
+        <Few class="plain" items={milestones()} added={added()}>
+          {(m) => <MilestoneRow milestone={m()} open={projectIssues(p().id).filter((i) => i.milestoneId === m().id && isOpen(i.status)).length} />}
+        </Few>
         <form
           class="inlineform"
           onSubmit={(e) => {
             e.preventDefault();
-            if (ms().name.trim()) createMilestone(p().id, ms().name.trim(), ms().due || null).then(() => setMs({ name: "", due: "" }));
+            if (ms().name.trim()) createMilestone(p().id, ms().name.trim(), ms().due || null).then((m) => (m && setAdded(m.id), setMs({ name: "", due: "" })));
           }}
         >
           <input placeholder="Milestone, e.g. 2.0.0" value={ms().name} onInput={(e) => setMs({ ...ms(), name: e.currentTarget.value })} />
@@ -765,34 +781,32 @@ function About(props: { project: Project }) {
       <section class="box">
         <h2>Places</h2>
         <p class="muted small">Where the work lives. Agents check in by git remote or local path, so say what each place is for.</p>
-        <ul class="plain places">
-          <For each={places()}>
-            {(x) => (
-              <li>
-                <span class="kind">{PLACE_LABEL[x.kind]}</span>
-                <code class="ellipsis">{x.location}</code>
-                <Markdown class="muted small" text={x.description} />
-                <Show when={Object.keys(x.paths).length}>
-                  <span class="muted small">
-                    {Object.entries(x.paths)
-                      .map(([d, path]) => `${d}: ${path}`)
-                      .join(" · ")}
-                  </span>
-                </Show>
-                <span class="spacer" />
-                <button class="link muted" aria-label="Remove place" onClick={() => deletePlace(x.id)}>
-                  ×
-                </button>
-              </li>
-            )}
-          </For>
-        </ul>
+        <Few class="plain places" items={places()} added={added()}>
+          {(x) => (
+            <li>
+              <span class="kind">{PLACE_LABEL[x().kind]}</span>
+              <code class="ellipsis">{x().location}</code>
+              <Markdown class="muted small" text={x().description} />
+              <Show when={Object.keys(x().paths).length}>
+                <span class="muted small">
+                  {Object.entries(x().paths)
+                    .map(([d, path]) => `${d}: ${path}`)
+                    .join(" · ")}
+                </span>
+              </Show>
+              <span class="spacer" />
+              <button class="link muted" aria-label="Remove place" onClick={() => deletePlace(x().id)}>
+                ×
+              </button>
+            </li>
+          )}
+        </Few>
         <form
           class="inlineform"
           onSubmit={(e) => {
             e.preventDefault();
             const v = pl();
-            if (v.location.trim()) createPlace({ projectId: p().id, kind: v.kind, location: v.location.trim(), description: v.description.trim() }).then(() => setPl({ ...v, location: "", description: "" }));
+            if (v.location.trim()) createPlace({ projectId: p().id, kind: v.kind, location: v.location.trim(), description: v.description.trim() }).then((x) => (x && setAdded(x.id), setPl({ ...v, location: "", description: "" })));
           }}
         >
           <select aria-label="Kind" value={pl().kind} onChange={(e) => setPl({ ...pl(), kind: e.currentTarget.value as PlaceKind })}>
@@ -807,40 +821,38 @@ function About(props: { project: Project }) {
       <section class="box">
         <h2>Artifacts</h2>
         <p class="muted small">Builds, docs, videos, sites: outputs worth finding again. Agents add them with the artifact tool.</p>
-        <ul class="plain">
-          <For each={artifacts()} keyed={(a) => a.id}>
-            {(a) => (
-              <li>
-                <span class="kind">{a().kind}</span>
-                <b class="ellipsis">{a().name}</b>
-                <span class="lozenge">{a().status}</span>
-                <Show when={/^https?:/.test(a().location)} fallback={<code class="ellipsis">{a().location}</code>}>
-                  <a href={a().location} target="_blank" rel="noopener noreferrer" class="ellipsis">
-                    {a().location}
-                  </a>
-                </Show>
-                <Show when={a().issueId ? db.issues[a().issueId!] : undefined}>
-                  {(i) => (
-                    <button class="link small" onClick={() => openIssue(i().id)}>
-                      {i().key}
-                    </button>
-                  )}
-                </Show>
-                <Show when={milestones().length}>
-                  <select class="small" aria-label={`Milestone of ${a().name}`} value={a().milestoneId ?? ""} onChange={(e) => updateArtifact(a().id, { milestoneId: e.currentTarget.value || null })}>
-                    <option value="">No milestone</option>
-                    <For each={milestones()}>{(m) => <option value={m.id}>{m.name}</option>}</For>
-                  </select>
-                </Show>
-                <Show when={a().expiresAt}>{(x) => <span class="muted small">expires {relDay(x(), today())}</span>}</Show>
-                <span class="spacer" />
-                <button class="link muted" aria-label="Remove artifact" onClick={() => deleteArtifact(a().id)}>
-                  ×
-                </button>
-              </li>
-            )}
-          </For>
-        </ul>
+        <Few class="plain" items={artifacts()}>
+          {(a) => (
+            <li>
+              <span class="kind">{a().kind}</span>
+              <b class="ellipsis">{a().name}</b>
+              <span class="lozenge">{a().status}</span>
+              <Show when={/^https?:/.test(a().location)} fallback={<code class="ellipsis">{a().location}</code>}>
+                <a href={a().location} target="_blank" rel="noopener noreferrer" class="ellipsis">
+                  {a().location}
+                </a>
+              </Show>
+              <Show when={a().issueId ? db.issues[a().issueId!] : undefined}>
+                {(i) => (
+                  <button class="link small" onClick={() => openIssue(i().id)}>
+                    {i().key}
+                  </button>
+                )}
+              </Show>
+              <Show when={milestones().length}>
+                <select class="small" aria-label={`Milestone of ${a().name}`} value={a().milestoneId ?? ""} onChange={(e) => updateArtifact(a().id, { milestoneId: e.currentTarget.value || null })}>
+                  <option value="">No milestone</option>
+                  <For each={milestones()}>{(m) => <option value={m.id}>{m.name}</option>}</For>
+                </select>
+              </Show>
+              <Show when={a().expiresAt}>{(x) => <span class="muted small">expires {relDay(x(), today())}</span>}</Show>
+              <span class="spacer" />
+              <button class="link muted" aria-label="Remove artifact" onClick={() => deleteArtifact(a().id)}>
+                ×
+              </button>
+            </li>
+          )}
+        </Few>
         <form
           class="inlineform"
           onSubmit={(e) => {
@@ -861,24 +873,16 @@ function About(props: { project: Project }) {
       <section class="box">
         <h2>Agent sessions</h2>
         <Show when={db.sessions[p().id]?.length} fallback={<p class="muted small">No sessions yet. Connect an agent in Settings, then it checks in here.</p>}>
-          <ul class="plain sessions">
-            <For each={db.sessions[p().id]}>
-              {(s) => (
-                <li>
-                  <b>{s.agent || "Agent"}</b>
-                  <span class="muted small">
-                    {s.model} · {s.device}
-                    {s.branch ? ` · ${s.branch}` : ""} · {relTime(s.startedAt)}
-                    {s.costUsd != null ? ` · $${s.costUsd.toFixed(2)}` : ""}
-                    {s.endedAt ? "" : " · running"}
-                  </span>
-                  <Show when={s.summary}>
-                    <Markdown text={s.summary} />
-                  </Show>
-                </li>
-              )}
-            </For>
-          </ul>
+          <For each={bySession(db.sessions[p().id] ?? [])} keyed={(g) => p().id + g.name}>
+            {(g) => (
+              <>
+                <h3>{g().name}</h3>
+                <Few class="plain sessions" items={g().items}>
+                  {(s) => <SessionRow session={s()} />}
+                </Few>
+              </>
+            )}
+          </For>
         </Show>
       </section>
 

@@ -459,6 +459,12 @@ A row without the button still reserves its place. Needs you steps keep their ow
 
 The command bar has a similar problem. Its results align the icon, title, key and status or stage. Commands can put shortcuts in those last columns. On a phone the key and status move below the title.
 
+## Long lists on the Project tab
+
+A project can collect dozens of artifacts and sessions, and the boxes below them would be far down the page. `Few` in [Few.tsx](../../web/src/app/Few.tsx) draws milestones, places, artifacts, agent sessions and share links: the first ten rows, and a button with how many more there are. A milestone or place you just added shows even if it sorts below the tenth, so it doesn't seem to vanish. The task list and the board show everything, since dragging needs every row.
+
+Sessions are split before they are cut, so each group has its own ten. `GET /api/projects/{id}/sessions` gives each one the `state` [History](history.md#by-session) uses. `running` ones are **Active** and come first, also in the query, which returns at most 50. The rest are **Earlier**, including one that went quiet for an hour without wrapping up.
+
 ## Button sizes
 
 A desktop button sits close to the text beside it. [app.css](../../web/src/app/app.css) sets the normal height to 29 pixels and the small list button to 24. At widths up to 600 pixels, the touch rules in [pivot.css](../../web/src/app/pivot.css) give controls a 44-pixel target. The sign-in screen keeps buttons as tall as the fields.

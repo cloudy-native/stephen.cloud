@@ -141,6 +141,10 @@ dropped. Then **places** (where the work lives, which is how an agent finds the 
 The brief, the rules and what done looks like for a milestone show their [Markdown](#open-a-task), as do the notes on places,
 session summaries and the reason a project is paused. Press a text, or **Edit**, to change it.
 
+Each list shows its first ten, and **more…** shows the rest. Agent sessions come in two groups: **Active** for agents at work
+now, then **Earlier** for the rest, whenever they started. A session that has been quiet for an hour counts as earlier, also if
+it never wrapped up.
+
 ## Share a project
 
 **Share**, on the **Project** tab, makes a link that lets anyone who has it read the project, without an account. They can't
