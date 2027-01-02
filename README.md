@@ -291,7 +291,7 @@ Mapping. The import first lands Jira's hierarchy, then converts it to Stephen's 
 | Attachments | not imported; counted, and each issue links back to Jira |
 | Key `DIN-7` | `DIN-7` (`DINJ-7` if `DIN` is taken); Jira key and URL kept on the issue |
 
-Re-importing keeps converted epics and stories converted, and new children of a converted epic or story land in its project or track. Two projects that should be one: the *Project* tab → Merge (or the `merge_projects` tool).
+Re-importing keeps converted epics and stories converted, and new children of a converted epic or story land in its project or track. Two projects that should be one: the *Project* tab → *Danger zone* → Merge (or the `merge_projects` tool).
 
 Tests use hand-written fixtures in the documented response shapes (`services/jira/fixtures`); CI never calls Jira. CSV import is a follow-up.
 

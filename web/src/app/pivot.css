@@ -191,6 +191,10 @@ ul.sessions p { font-size: 13px; }
 .inlineform { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .inlineform input:not([type=date]) { flex: 1; min-width: 120px; }
 .box.danger { border-color: color-mix(in srgb, var(--danger) 40%, var(--edge)); }
+.box.dangerzone { border-color: var(--danger); }
+.dangerzone h2, .dangerzone button.dangerbtn { color: var(--danger); }
+.dangerzone button.dangerbtn { border-color: color-mix(in srgb, var(--danger) 50%, var(--btn-edge)); }
+.dangerzone button.dangerbtn:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 12%, transparent); }
 .dangerbtn { color: var(--danger); }
 .deleteaccount { display: grid; gap: 12px; margin-top: 10px; }
 #delete-account .dangerbtn, .deleteaccount .err { color: var(--danger); }
