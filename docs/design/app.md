@@ -326,6 +326,8 @@ const URGENT: WaitState[] = ["failed", "you", "now", "not"];
 
 Here `you` means a person needs to act, `now` means work is under way, and `not` means the input is still outstanding. The tooltip and the screen-reader description name the gate in words. The drawing itself is hidden from assistive technology.
 
+In the open task, `GateJoin` draws a line from the middle of each row to what the rows open. It measures again whenever the list or one of its rows changes size, such as when a picture attached as evidence loads. The list keeps its own height and isn't stretched to the drawing's.
+
 ### The same marks in History
 
 The [river](../../web/src/app/River.tsx) traces projects and sessions over time. The [gate](../../web/src/app/Gates.tsx) shows what a single task is waiting for. The drawings share a vocabulary, also used in [GitHub, case by case](../github-cases.md).
@@ -575,7 +577,7 @@ Use a local demo or a disposable project for these experiments. Two signed-in ta
 | Add only spaces as evidence | The quick Done button stays hidden | `unmetChecks` |
 | Filter out a blocker in a shared project | The drawer can still follow it within the share | `SharedView` and `sharedBlockers` |
 
-The repository includes two browser fixtures. [wake-check.mjs](../../web/scripts/wake-check.mjs) holds the first request open, simulates a resume response and covers fast and failed loads. [reader-check.mjs](../../web/scripts/reader-check.mjs) exercises the list, board, keyboard navigation and update notice at four widths. The first uses a local development server. The second reads the built app.
+The repository includes three browser fixtures. [wake-check.mjs](../../web/scripts/wake-check.mjs) holds the first request open, simulates a resume response and covers fast and failed loads. [reader-check.mjs](../../web/scripts/reader-check.mjs) exercises the list, board, keyboard navigation and update notice at four widths. [gate-check.mjs](../../web/scripts/gate-check.mjs) checks that the lines beside Done when stay with their rows as files come and go. The reader check reads the built app. The other two use a local development server.
 
 For the next layer down, follow [live updates](live-updates.md), [workspace isolation](accounts.md) or [the history of a change](history.md).
 
