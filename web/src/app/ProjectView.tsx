@@ -889,13 +889,13 @@ function About(props: { project: Project }) {
       <Shares project={p()} />
 
       <section class="box">
-        <h2>Export</h2>
+        <h2>Export project</h2>
         <p class="muted small">Take this project with you: JSON has everything in it, CSV opens in a spreadsheet.</p>
         <ExportButtons project={p()} />
       </section>
 
       <section class="box">
-        <h2>Archive or abandon</h2>
+        <h2>Archive or abandon project</h2>
         <p class="muted small">
           Both keep everything and move the project to the Shelf, where you can revive it. Archive when it's finished;
           abandon when you're letting it go, with a note on why.
@@ -913,14 +913,14 @@ function About(props: { project: Project }) {
         </div>
       </section>
 
-      <section class="box danger">
-        <h2>Merge or delete</h2>
+      <section class="box danger dangerzone">
+        <h2>Danger zone</h2>
         <div class="inlineform">
           <select aria-label="Merge into" value={mergeInto()} onChange={(e) => setMergeInto(e.currentTarget.value)}>
             <option value="">Merge into…</option>
             <For each={projects().filter((x) => x.id !== p().id)}>{(x) => <option value={x.id}>{x.name}</option>}</For>
           </select>
-          <button class="ghost" disabled={!mergeInto()} onClick={() => confirm(`Move everything in ${p().name} into ${db.projects[mergeInto()]?.name} and delete ${p().name}?`) && mergeProject(p().id, mergeInto())}>
+          <button class="ghost dangerbtn" disabled={!mergeInto()} onClick={() => confirm(`Move everything in ${p().name} into ${db.projects[mergeInto()]?.name} and delete ${p().name}?`) && mergeProject(p().id, mergeInto())}>
             Merge
           </button>
           <span class="spacer" />
