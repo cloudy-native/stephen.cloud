@@ -3,6 +3,7 @@ import { NO_FILTER } from "../data/filter";
 import { comingUp, openMilestones, progress, reachedNote, webUrl, type Progress } from "../data/rules";
 import { isOpen, STATUS_LABEL, type Artifact, type IssuePatch, type Milestone, type Project } from "../data/types";
 import { Modal, ProjBadge, relDay } from "./bits";
+import { Few } from "./Few";
 import { projectFilter, setProjectFilter } from "./Filters";
 import { db, me, openProject, placeAndClose, projectIssues, projects, setOverlay, today, type Overlay } from "./store";
 
@@ -213,22 +214,20 @@ export const milestoneArtifacts = (id: string) =>
 /** Those artifacts, each as its kind and a link when it is on the web. */
 export function CameOut(props: { artifacts: Artifact[] }) {
   return (
-    <ul class="cameout small">
-      <For each={props.artifacts} keyed={(a) => a.id}>
-        {(a) => (
-          <li>
-            <span class="kind">{a().kind}</span>
-            <Show when={webUrl(a().location)} fallback={<span title={a().location}>{a().name}</span>}>
-              {(url) => (
-                <a href={url()} target="_blank" rel="noopener noreferrer">
-                  {a().name}
-                </a>
-              )}
-            </Show>
-          </li>
-        )}
-      </For>
-    </ul>
+    <Few class="cameout small" items={props.artifacts}>
+      {(a) => (
+        <li>
+          <span class="kind">{a().kind}</span>
+          <Show when={webUrl(a().location)} fallback={<span title={a().location}>{a().name}</span>}>
+            {(url) => (
+              <a href={url()} target="_blank" rel="noopener noreferrer">
+                {a().name}
+              </a>
+            )}
+          </Show>
+        </li>
+      )}
+    </Few>
   );
 }
 

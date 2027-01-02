@@ -1,6 +1,7 @@
 import { createSignal, For, Show } from "solid-js";
 import type { Project, ShareLink } from "../data/types";
 import { CopyBlock, relDay } from "./bits";
+import { Few } from "./Few";
 import { reread } from "./reread";
 import { repo, toast, today } from "./store";
 
@@ -79,24 +80,22 @@ function Links(props: { project: string }) {
           </div>
         )}
       </Show>
-      <ul class="plain">
-        <For each={list()} keyed={(l) => l.id}>
-          {(l) => (
-            <li>
-              <b class="ellipsis" title={l().name}>
-                {l().name}
-              </b>
-              <span class="muted small">
-                created {relDay(l().createdAt, today())} · {!l().expiresAt ? "no end date" : ended(l()) ? "ended" : `ends ${relDay(l().expiresAt!, today())}`}
-              </span>
-              <span class="spacer" />
-              <button class="link" aria-label={`Remove the link for ${l().name}`} onClick={() => remove(l())}>
-                Remove
-              </button>
-            </li>
-          )}
-        </For>
-      </ul>
+      <Few class="plain" items={list()}>
+        {(l) => (
+          <li>
+            <b class="ellipsis" title={l().name}>
+              {l().name}
+            </b>
+            <span class="muted small">
+              created {relDay(l().createdAt, today())} · {!l().expiresAt ? "no end date" : ended(l()) ? "ended" : `ends ${relDay(l().expiresAt!, today())}`}
+            </span>
+            <span class="spacer" />
+            <button class="link" aria-label={`Remove the link for ${l().name}`} onClick={() => remove(l())}>
+              Remove
+            </button>
+          </li>
+        )}
+      </Few>
     </>
   );
 }

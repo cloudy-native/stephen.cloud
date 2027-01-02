@@ -419,6 +419,19 @@ async fn each_check_in_after_a_wrap_up_is_its_own_session() {
         said,
         [("Second stop", true), ("First stop: net trained", true)]
     );
+    assert_eq!(list[0]["state"], "wrapped");
+
+    // One at work comes before newer ones that are done.
+    let working = call!(c, token, sid, "checkin", { "project": "CHESS" })["sessionId"].clone();
+    let other = session(&c, &token, "other").await;
+    call!(c, token, other, "checkin", { "project": "CHESS" });
+    call!(c, token, other, "wrap_up", { "summary": "Newer, and done" });
+    let (_, list) = c
+        .call("GET", &format!("/api/projects/{project}/sessions"), None)
+        .await;
+    assert_eq!(list[0]["id"], working);
+    assert_eq!(list[0]["state"], "running");
+    assert_eq!(list[1]["summary"], "Newer, and done");
 }
 
 #[tokio::test]
