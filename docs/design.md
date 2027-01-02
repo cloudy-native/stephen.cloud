@@ -117,6 +117,7 @@ Each has a page of its own, in [`design/`](design):
 | [Share links](design/sharing.md) | One project, read-only, without an account: what a link shows and how it ends |
 | [The hosted app](design/hosted.md) | The stack strangers sign up to, beside your own; its settings and releases |
 | [Fields](design/fields.md) | A task's own dates and numbers: how they are kept, merged and sorted |
+| [The Project tab](design/project-tab.md) | How its texts show and change |
 | [Milestones](design/milestones.md) | Which one is current, what closing does, releases that close one |
 | [Live updates and notifications](design/live-updates.md) | How open tabs and devices hear about a change |
 | [GitHub](design/github.md) | Pull request status, read-only |
