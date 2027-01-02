@@ -89,7 +89,10 @@ export function GateJoin(props: { to: "start" | "close"; states: WaitState[]; op
   const [rows, setRows] = createSignal<{ mid: number[]; height: number }>({ mid: [], height: 0 });
   onSettled(() => {
     const list = props.list();
+    const seen = new WeakSet<Element>();
     const measure = () => {
+      // The rows too: one can grow by as much as another shrinks, such as when another task opens.
+      for (const li of list.children) if (!seen.has(li)) (seen.add(li), watch.observe(li));
       const top = list.getBoundingClientRect().top;
       setRows({
         height: list.offsetHeight,

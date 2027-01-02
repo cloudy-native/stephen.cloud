@@ -22,8 +22,8 @@
 .bcard .gate svg { order: -1; }
 .gatewords { overflow: hidden; text-overflow: ellipsis; }
 
-/* Beside a list in the open task */
-.gated { display: grid; grid-template-columns: minmax(0, 1fr) 64px; column-gap: 8px; }
+/* Beside a list in the open task. Not stretched: the list would stay as tall as the drawing once was, and rows could move with nothing measured. */
+.gated { display: grid; align-items: start; grid-template-columns: minmax(0, 1fr) 64px; column-gap: 8px; }
 .gatejoin { display: block; }
 .beforestart ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 8px; align-content: start; }
 .beforestart li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 36px; }
