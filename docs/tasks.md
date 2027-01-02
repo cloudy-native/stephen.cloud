@@ -17,7 +17,7 @@ Narrow the list with the menus on top: status, type, priority, track, milestone 
 once a task has one, and each can also show the tasks without. Type labels in a task's panel, separated by commas.
 
 The last menu sorts the tasks in each group: by when they were made or last changed, newest or oldest first, or by priority,
-status or title. **Project order** is your own order, the one you drag tasks into. While another order is on, dragging moves a
+status, title, or one of the tasks' [own dates and numbers](#give-a-task-its-own-dates-and-numbers). **Project order** is your own order, the one you drag tasks into. While another order is on, dragging moves a
 task to another group but doesn't change its place.
 
 The board has the same menus, without status, since that's its columns. A project keeps its filter and order on both until you
@@ -66,6 +66,15 @@ it. HTML shows as the text it is, and a picture shows as a link.
 Every task has its own address, such as `/t/TIDE-12`, and so does every screen (`/p/TIDE/board`, `/history`). Paste one
 into a message or a PR, bookmark it, or reload: Stephen opens the same place, after sign-in if needed. Back and Forward move
 between screens and the tasks you opened. An old Jira key in the address still finds its task.
+
+## Give a task its own dates and numbers
+
+Some facts are worth comparing between tasks: the day a video was uploaded, or how many viewers stayed to watch. Press
+**+ Date or number** in a task's panel, name it, and give it a date or a number. Put the unit in the name: *Stayed to watch %*.
+Names the project already uses are suggested.
+
+The list and the board can then sort by it, such as *Uploaded, newest first*. Each task shows its value while they do, and tasks
+without one come last. Empty the field to remove it. A task holds up to 20, and your agents can set them too.
 
 ## See what a task waits for
 
@@ -144,7 +153,7 @@ affects their own view.
 | They see | They don't see |
 | --- | --- |
 | The project's name and stage, tracks and milestones | The brief and rules, which are written for agents |
-| Every task: title, description, status, priority, labels | Notes, the work log and attached files |
+| Every task: title, description, status, priority, labels, its own dates and numbers | Notes, the work log and attached files |
 | Done-when checks with their evidence, and why a task was dropped | What a **Needs you** step asks: the task only says *Waiting* |
 | Links on a task, such as pull requests | Places, artifacts, sessions, costs and private history |
 | Which tasks of this project it waits for | Your other projects, and tasks about security alerts |
@@ -157,7 +166,7 @@ Filters work together, on the list and the board. Choose **Clear filters** to se
 The label you choose is kept in the page's address, so you can copy the address and send someone straight to their work.
 It only picks what is shown first: whoever has the link can still see the whole project.
 
-Open a task in the read-only drawer to see its details and history. The drawer lists project, track, milestone and its due date, type, priority, labels, and when it was made and last changed. History shows when public fields changed, including status and priority changes. It omits names and earlier text.
+Open a task in the read-only drawer to see its details and history. The drawer lists project, track, milestone and its due date, type, priority, labels, the task's own dates and numbers, and when it was made and last changed. History shows when public fields changed, including status and priority changes. It omits names and earlier text.
 
 The diagrams beside tasks show what is blocking them or how many checks still need evidence. Open the drawer to follow each line.
 

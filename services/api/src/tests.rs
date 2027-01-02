@@ -27,6 +27,7 @@ mod attachments;
 mod builds;
 mod demo;
 mod edge;
+mod fields;
 mod github;
 mod history;
 mod home;

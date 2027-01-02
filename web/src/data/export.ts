@@ -1,3 +1,4 @@
+import { fieldNames, fieldOf } from "./fields";
 import type { Repository } from "./repo";
 import type { Build, Change, Issue, Milestone, Project, Track, User } from "./types";
 import { EXPORT_PARTS, type ExportPart } from "./types";
@@ -58,8 +59,10 @@ export async function buildExport(
     ];
     const names = new Map([...tracks, ...milestones].map((x) => [x.id, x.name]));
     tasks.sort((a, b) => a.key.localeCompare(b.key, "en", { numeric: true }));
+    // A column for each field, so a spreadsheet can sort by it.
+    const own = fieldNames(tasks).map((f) => f.name);
     return csv("-tasks", [
-      ["Key", "Project", "Title", "Type", "Status", "Needs you at", "Step", "Priority", "Track", "Milestone", "Labels", "Done when", "Checks", "Checks with evidence", "Blocked by", "Resolution", "Created", "Updated", "Description"],
+      ["Key", "Project", "Title", "Type", "Status", "Needs you at", "Step", "Priority", "Track", "Milestone", "Labels", "Done when", "Checks", "Checks with evidence", "Blocked by", "Resolution", "Created", "Updated", "Description", ...own],
       ...tasks.map((t) => [
         t.key,
         projects.get(t.projectId),
@@ -80,6 +83,7 @@ export async function buildExport(
         t.createdAt,
         t.updatedAt,
         t.description,
+        ...own.map((n) => fieldOf(t, n)),
       ]),
     ]);
   }

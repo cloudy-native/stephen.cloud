@@ -6,7 +6,7 @@ import { launch } from "./doc-demo.mjs";
 const tasks = ["ready", "doing", "needs_you", "verify", "done", "later", "dropped"].map((status, i) => ({
   id: String(i), key: `PIVO-${i}`, status, type: "task", priority: "high", summary: "Review the release checklist",
   trackId: "web", milestoneId: i ? null : "m", labels: i ? ["reader"] : ["reader", "docs & help"], description: "Read the notes.",
-  doneWhen: [{ text: "Tests pass", evidence: null }], blockedBy: [], links: [], createdAt: `2026-12-0${i + 1}T01:00:00Z`, updatedAt: `2026-12-2${9 - i}T01:00:00Z`,
+  doneWhen: [{ text: "Tests pass", evidence: null }], blockedBy: [], links: [], fields: i % 2 ? { "Stayed %": i * 10 } : {}, createdAt: `2026-12-0${i + 1}T01:00:00Z`, updatedAt: `2026-12-2${9 - i}T01:00:00Z`,
 }));
 const project = {
   project: { name: "stephen.cloud", stage: "building", short: "PV", color: "#7048e8" },
@@ -48,6 +48,10 @@ try {
     assert.equal(await firstKey.textContent(), "PIVO-6");
     await page.getByLabel("Sort by").selectOption("updated");
     assert.equal(await firstKey.textContent(), "PIVO-0");
+    await page.getByLabel("Sort by").selectOption({ label: "Stayed %, highest first" });
+    assert.equal(await firstKey.textContent(), "PIVO-5");
+    assert.equal(await page.getByLabel("Sort by").inputValue(), "down:Stayed %");
+    await page.getByLabel("Sort by").selectOption("updated");
     await page.getByLabel("Milestone", { exact: true }).selectOption({ label: "No milestone" });
     await page.getByText(`${tasks.length - 1} of ${tasks.length}`).waitFor();
     await page.getByRole("button", { name: "Clear filters" }).click();

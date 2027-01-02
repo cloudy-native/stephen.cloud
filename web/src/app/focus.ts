@@ -81,3 +81,9 @@ export function holdFocus(dialog: () => HTMLElement) {
     };
   });
 }
+
+/** Escape in a field that saves on leaving it: put the stored text back, then leave. */
+export const undoTyping = (e: { currentTarget: HTMLInputElement | HTMLTextAreaElement }, stored: string) => {
+  e.currentTarget.value = stored;
+  e.currentTarget.blur();
+};

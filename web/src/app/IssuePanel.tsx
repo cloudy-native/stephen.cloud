@@ -11,7 +11,9 @@ import { GateJoin } from "./Gates";
 import { Markdown } from "./Markdown";
 import { DoneButton } from "./DoneButton";
 import { MilestoneNote, shortDate } from "./Milestones";
+import { undoTyping } from "./focus";
 import { Step } from "./Step";
+import { TaskFields } from "./TaskFields";
 import { ClosePanel, Avatar, CopyButton, Icon, MenuItems, PrNotes, PrPill, relTime, StatusPill, TypeIcon } from "./bits";
 import {
   addBuild,
@@ -270,6 +272,7 @@ export function IssuePanel(props: { id: string }) {
                 onChange={(e) => set({ labels: e.currentTarget.value.split(",").map((s) => s.trim()).filter(Boolean) }, `${i().key} labels changed`)}
               />
             </label>
+            <TaskFields issue={i()} set={set} />
           </div>
 
           <Description issue={i()} set={set} />
@@ -419,12 +422,6 @@ function Description(props: { issue: Issue; set: (p: IssuePatch, label?: string)
     </section>
   );
 }
-
-/** Escape in a field that saves on leaving it: put the stored text back, then leave. */
-const undoTyping = (e: { currentTarget: HTMLInputElement | HTMLTextAreaElement }, stored: string) => {
-  e.currentTarget.value = stored;
-  e.currentTarget.blur();
-};
 
 /** The tasks and builds this one waits for. They are added further down, with the + beside Links. */
 function BeforeStart(props: { issue: Issue }) {

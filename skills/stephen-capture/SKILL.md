@@ -31,6 +31,8 @@ Call `capture`:
   Propose them from what was said; don't invent scope.
 - `priority`: only if they said how urgent it is ("urgent" is `highest`). Left out, it is `medium`.
 - `labels`: only the ones they named, spelled as `checkin` lists them if the project uses them already.
+- `fields`: a date or number they gave that they would compare between tasks, such as an upload date or a percentage, under the
+  name `checkin` lists if the project has it. Leave it out otherwise.
 - `links`: PRs, commits or pages they pointed at.
 - `blockedBy`: keys of tasks that must finish first, if they said so ("after PIVO-12").
 - If it has to wait for a CI build ("once the release build is out"), call `wait_for_build` on the new task with the workflow's

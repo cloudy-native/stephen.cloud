@@ -210,6 +210,7 @@ async fn a_link_shows_its_project_and_nothing_private() {
             "createdAt",
             "description",
             "doneWhen",
+            "fields",
             "id",
             "key",
             "labels",

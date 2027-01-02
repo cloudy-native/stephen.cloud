@@ -61,7 +61,7 @@ export function AllTasks() {
               <span class="muted small">{g().items.length}</span>
             </header>
             <ul class="rows">
-              <For each={g().items}>{(i) => <TaskRow issue={i} />}</For>
+              <For each={g().items}>{(i) => <TaskRow issue={i} sort={everywhereSort()} />}</For>
             </ul>
           </section>
         )}

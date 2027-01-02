@@ -5,6 +5,10 @@ fn labels_arg(description: &str) -> Value {
     json!({ "type": "array", "items": { "type": "string", "maxLength": 50 }, "maxItems": 20, "description": description })
 }
 
+fn fields_arg(description: &str) -> Value {
+    json!({ "type": "object", "additionalProperties": { "type": ["number", "string", "null"] }, "description": description })
+}
+
 pub fn capture_tool() -> Value {
     tool(
         "capture",
@@ -21,6 +25,7 @@ pub fn capture_tool() -> Value {
             "later": { "type": "boolean", "description": "Park it in Later instead of Ready" },
             "priority": { "type": "string", "enum": ["highest", "high", "medium", "low", "lowest"], "description": "medium if left out" },
             "labels": labels_arg("Labels, at most 20; reuse the ones checkin lists"),
+            "fields": fields_arg("Dates and numbers the task holds, by name, to sort tasks by: {\"Uploaded\": \"2026-12-20\", \"Stayed to watch %\": 41.5}. Dates as YYYY-MM-DD. At most 20; reuse the names checkin lists"),
             "links": { "type": "array", "items": { "type": "string" }, "description": "URLs (or commit hashes) to attach: PRs, commits, docs" },
             "blockedBy": { "type": "array", "items": { "type": "string" }, "description": "Keys of the tasks that must finish first" },
         }),
@@ -48,9 +53,10 @@ pub async fn capture(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
             || !refs.is_empty()
             || !blockers.is_empty()
             || !labels.is_empty()
+            || !a["fields"].is_null()
         {
             return Err(Error::BadRequest(
-                "a spark has no priority, labels, links or blockers; put them on a task in it"
+                "a spark has no priority, labels, fields, links or blockers; put them on a task in it"
                     .into(),
             ));
         }
@@ -76,6 +82,9 @@ pub async fn capture(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
         "labels": labels,
         "rank": pivot::top_rank(db, ctx, project).await?,
     });
+    if !a["fields"].is_null() {
+        body["fields"] = a["fields"].clone();
+    }
     if let Some(t) = arg(a, "track") {
         body["trackId"] = json!(pivot::resolve_track(db, ctx, project, t, true).await?);
     }
@@ -424,13 +433,14 @@ pub fn update_tool() -> Value {
     tool(
         "update",
         "Update task",
-        "Change a task's title, description, type, priority, labels, track, milestone, Done-when checks or status (later, ready, doing), move it in the ranking (before or after another task), or move it to another project (it keeps its key, and leaves its track and milestone).",
+        "Change a task's title, description, type, priority, labels, fields (its own dates and numbers), track, milestone, Done-when checks or status (later, ready, doing), move it in the ranking (before or after another task), or move it to another project (it keeps its key, and leaves its track and milestone).",
         json!({
             "task": task_arg(),
             "summary": s("Title"),
             "description": s("Markdown; empty to clear"),
             "priority": { "type": "string", "enum": ["highest", "high", "medium", "low", "lowest"] },
             "labels": labels_arg("Replaces all its labels, at most 20 (get shows the ones it has); empty list to clear"),
+            "fields": fields_arg("Dates (YYYY-MM-DD) and numbers to set, by name; null removes one, and fields left out stay. At most 20 on a task; reuse the names checkin lists"),
             "project": s("Move it to this project: key, name or id"),
             "track": s("Track name (created if new); empty to clear"),
             "milestone": s("Milestone name (created if new); empty to clear"),
@@ -465,6 +475,9 @@ pub async fn update(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
     }
     if !a["labels"].is_null() {
         p.insert("labels".into(), json!(strings(a, "labels")?));
+    }
+    if !a["fields"].is_null() {
+        p.insert("fields".into(), a["fields"].clone());
     }
     if arg(a, "project").is_some() {
         let to = project_of(app, call, a).await?;
@@ -549,7 +562,7 @@ pub fn search_tool() -> Value {
     tool(
         "search",
         "Search",
-        "Find tasks by key, or by words in the title, description, labels, notes or work log, optionally in one project or milestone, with one label, one priority and some statuses. total counts every match; items holds the first ones.",
+        "Find tasks by key, or by words in the title, description, labels, notes or work log, optionally in one project or milestone, with one label, one priority and some statuses, or in the order of one of their fields (a date or a number). total counts every match; items holds the first ones.",
         json!({
             "limit": { "type": "integer", "minimum": 1, "maximum": 50, "description": "Default 20" },
             "text": s("Words or a key"),
@@ -558,6 +571,8 @@ pub fn search_tool() -> Value {
             "label": s("Only tasks with this label"),
             "priority": { "type": "string", "enum": ["highest", "high", "medium", "low", "lowest"] },
             "status": { "type": "array", "items": { "type": "string", "enum": pivot::STATUSES } },
+            "sortBy": s("A field's name: only tasks that have it, highest or latest first"),
+            "ascending": { "type": "boolean", "description": "With sortBy: lowest or earliest first" },
         }),
         &[],
         true,
@@ -592,6 +607,10 @@ pub async fn search(app: &App, call: &Call, a: &Value) -> db::Result<Value> {
             label: arg(a, "label"),
             priority: arg(a, "priority"),
             statuses,
+            sort: arg(a, "sortBy").map(|field| pivot::FieldOrder {
+                field,
+                ascending: a["ascending"] == true,
+            }),
         },
         a["limit"].as_i64().unwrap_or(20),
     )
@@ -656,10 +675,12 @@ pub fn short(i: &Value) -> Value {
         "doneWhen",
         "resolution",
         "labels",
+        "fields",
     ] {
         if let Some(v) = i.get(k)
             && !v.is_null()
             && !(k == "labels" && v == &json!([]))
+            && !(k == "fields" && v == &json!({}))
             && !(k == "needsStep" && v == "")
         {
             m.insert(k.into(), v.clone());

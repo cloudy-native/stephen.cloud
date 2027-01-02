@@ -83,6 +83,13 @@ One piece of work that an agent or you can finish. A **bug** is a task about som
 
 Its **key**, such as TIDE-12, is how you and your agents name it, in chat, a branch or a pull request title.
 
+### Date or number
+
+A fact a task holds as a field of its own, such as *Uploaded* or *Stayed to watch %*. Lists sort by it, which they can't do with
+text in the description.
+
+*Not the same as* a [milestone](#milestone)'s date, which is when a group of tasks is due.
+
 ### Status
 
 Where a task stands:

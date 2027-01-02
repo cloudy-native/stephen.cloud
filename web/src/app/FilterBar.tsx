@@ -1,12 +1,13 @@
 import type { JSX } from "@solidjs/web";
 import { createMemo, For, Show } from "solid-js";
 import { choices, isFiltering, NO_FILTER, NONE, type Filter, type Filterable, type Names } from "../data/filter";
-import { SORTS, type Sort } from "../data/sort";
+import { fieldNames, type Fields } from "../data/fields";
+import { sortField, sortOptions, type Sort } from "../data/sort";
 import { PRIORITIES, STATUS_LABEL, STATUSES, type Status } from "../data/types";
 
 /** The menus above a list or board of tasks, in the app and on a shared page. Nothing here may import the store: a shared page has none. */
 export function FilterBar(props: {
-  items: readonly Filterable[];
+  items: readonly (Filterable & { fields?: Fields })[];
   names: Names;
   filter: Filter;
   onChange: (f: Filter) => void;
@@ -22,6 +23,11 @@ export function FilterBar(props: {
   const f = () => props.filter;
   const set = (patch: Partial<Filter>) => props.onChange({ ...f(), ...patch });
   const opts = createMemo(() => choices(props.items, f(), props.names));
+  const orders = createMemo(() => {
+    const all = sortOptions(fieldNames(props.items));
+    // The one chosen stays, even when its last field is gone.
+    return props.sort && !all.some(([value]) => value === props.sort) ? [...all, [props.sort, sortField(props.sort)!] as const] : all;
+  });
   const on = () => isFiltering(props.noStatus ? { ...f(), status: "" } : f());
   return (
     <div class="filters" role="group" aria-label="Filter and sort tasks">
@@ -45,7 +51,8 @@ export function FilterBar(props: {
       <NameSelect label="Milestone" names={opts().milestones} value={f().milestone} onChange={(milestone) => set({ milestone })} />
       <NameSelect label="Label" names={opts().labels} value={f().label} onChange={(label) => set({ label })} />
       <select class={{ on: !!props.sort }} aria-label="Sort by" value={props.sort} onChange={(e) => props.onSort(e.currentTarget.value as Sort)}>
-        <For each={Object.entries(SORTS)}>{([value, name]) => <option value={value}>{name}</option>}</For>
+        {/* By value: options made anew would lose the one chosen. */}
+        <For each={orders()} keyed={([value]) => value}>{(o) => <option value={o()[0]}>{o()[1]}</option>}</For>
       </select>
       {props.children}
       <Show when={on()}>

@@ -1,9 +1,10 @@
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import type { Issue, IssuePatch, Milestone, PlaceKind, Project, Status } from "../data/types";
 import { groupLanes, lane, type Lane } from "../data/board";
+import { fieldOf } from "../data/fields";
 import { isFiltering, matches } from "../data/filter";
 import { byDue } from "../data/rules";
-import { sortTasks } from "../data/sort";
+import { sortField, sortTasks, type Sort } from "../data/sort";
 import { FilterBar } from "./FilterBar";
 import { projectFilter, projectSort, setProjectFilter, setProjectSort } from "./Filters";
 import { CameOut, milestoneArtifacts, MilestoneChip, MilestoneHead, MilestoneStrip } from "./Milestones";
@@ -16,6 +17,7 @@ import { ProjectTabs, badgeError, BadgeEditor, Icon, PriorityIcon, ProjBadge, re
 import { Changes } from "./Changes";
 import { ExportButtons } from "./Export";
 import { Shares } from "./Shares";
+import { SortedBy } from "./TaskFields";
 import {
   createArtifact,
   createIssue,
@@ -275,7 +277,7 @@ function WorkList(props: { project: Project }) {
               </Show>
             </header>
             <ul class="rows">
-              <For each={g().items}>{(i) => <TaskRow issue={i} dnd={dnd} items={() => g().items} noMilestone={!!g().id && listGroup() === "milestone"} />}</For>
+              <For each={g().items}>{(i) => <TaskRow issue={i} sort={sort()} dnd={dnd} items={() => g().items} noMilestone={!!g().id && listGroup() === "milestone"} />}</For>
             </ul>
             {/* A new task may not match, and would seem to vanish. */}
             <Show when={!filtering()}>
@@ -294,7 +296,7 @@ function WorkList(props: { project: Project }) {
             <span class="muted small">{later().length}</span>
           </header>
           <ul class="rows">
-            <For each={later()}>{(i) => <TaskRow issue={i} dnd={dnd} items={later} />}</For>
+            <For each={later()}>{(i) => <TaskRow issue={i} sort={sort()} dnd={dnd} items={later} />}</For>
           </ul>
         </section>
       </Show>
@@ -305,7 +307,7 @@ function WorkList(props: { project: Project }) {
   );
 }
 
-export function TaskRow(props: { issue: Issue; dnd?: RowDnd; items?: () => Issue[]; noMilestone?: boolean }) {
+export function TaskRow(props: { issue: Issue; dnd?: RowDnd; items?: () => Issue[]; noMilestone?: boolean; sort?: Sort }) {
   const i = () => props.issue;
   const ms = () => (i().milestoneId ? db.milestones[i().milestoneId!] : undefined);
   const d = () => props.dnd;
@@ -344,6 +346,7 @@ export function TaskRow(props: { issue: Issue; dnd?: RowDnd; items?: () => Issue
           <span class="where">@ {i().needsWhere}</span>
         </Show>
         <Show when={!props.noMilestone && ms()}>{(m) => <MilestoneChip milestone={m()} />}</Show>
+        <SortedBy task={i()} sort={props.sort ?? ""} />
         <For each={i().labels}>{(l) => <span class="tasklabel">{l}</span>}</For>
         <Show when={inToday(i().id)}>
           <span class="todaymark" title="On Today">
@@ -501,9 +504,10 @@ function Board(props: { project: Project }) {
                       <span class="where small">@ {i.needsWhere}</span>
                     </Show>
                     {/* Beside the labels, where it can wrap: the footer is one line. */}
-                    <Show when={i.labels.length || (boardGroup() !== "milestone" && db.milestones[i.milestoneId ?? ""])}>
+                    <Show when={i.labels.length || fieldOf(i, sortField(sort()) ?? "") !== undefined || (boardGroup() !== "milestone" && db.milestones[i.milestoneId ?? ""])}>
                       <div class="tasklabels">
                         <Show when={boardGroup() !== "milestone" && db.milestones[i.milestoneId ?? ""]}>{(m) => <MilestoneChip milestone={m()} />}</Show>
+                        <SortedBy task={i} sort={sort()} />
                         <For each={i.labels}>{(l) => <span class="tasklabel">{l}</span>}</For>
                       </div>
                     </Show>

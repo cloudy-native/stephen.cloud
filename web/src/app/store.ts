@@ -3,6 +3,7 @@ import { lookForBuild, watchBuild } from "../data/build";
 import { createRepository, liveCaller, onWaking, quietRepository } from "../data/backend";
 import { TAB } from "../data/http";
 import { startLive } from "../data/live";
+import { undoFields } from "../data/fields";
 import { keepOn } from "../data/push";
 import { withLatency, type Repository } from "../data/repo";
 import { retrying } from "../data/retry";
@@ -739,7 +740,9 @@ export function updateIssue(
     return void setOverlay({ kind: "doneWarn", issueId: id, patch, undo: opts.undo });
   const keys = Object.keys(r.next).filter((k) => JSON.stringify(r.next[k as keyof Issue]) !== JSON.stringify(plain[k as keyof Issue]));
   if (!keys.length) return Promise.resolve(plain);
-  const prev = Object.fromEntries(keys.map((k) => [k, plain[k as keyof Issue]])) as IssuePatch;
+  const prev = Object.fromEntries(keys.map((k) => [k, plain[k as keyof Issue]])) as Partial<Issue>;
+  // A patch only touches the fields it names.
+  const back: IssuePatch = keys.includes("fields") ? { ...prev, fields: undoFields(plain.fields, r.next.fields) } : (prev as IssuePatch);
   setDb((d) => void Object.assign(d.issues[id], r.next, { updatedAt: now() }));
   touch(cur.projectId);
   syncPlan(id);
@@ -749,7 +752,7 @@ export function updateIssue(
     pushUndo(
       label,
       { projectId: cur.projectId, issueId: id },
-      () => updateIssue(id, prev, { undo: false, confirmed: true }),
+      () => updateIssue(id, back, { undo: false, confirmed: true }),
       !opts.silent,
       () => updateIssue(id, patch, { undo: false, confirmed: true }),
     );
