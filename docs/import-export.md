@@ -23,7 +23,7 @@ them. Stephen only reads from GitHub and Linear, and doesn't store the token.
 ## Take your data with you
 
 **Export** is in a project's **Project** tab, and in **Settings** for everything. JSON holds it all, except what is in [attached files](tasks.md#attach-pictures-and-files), which it lists by name: projects, tasks, notes,
-links, places, artifacts, sessions and history. CSV gives you the tasks, or the history, for a spreadsheet. The file is made in
+links, places, artifacts, sessions and history. CSV gives you the tasks, with a column for each of their own dates and numbers, or the history, for a spreadsheet. The file is made in
 your browser. Agent tokens and Jira credentials are never in it.
 
 ## Delete your account

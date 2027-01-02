@@ -116,6 +116,7 @@ Each has a page of its own, in [`design/`](design):
 | [Files on tasks](design/attachments.md) | Pictures and files on notes and as evidence: where they are, who can read them, limits |
 | [Share links](design/sharing.md) | One project, read-only, without an account: what a link shows and how it ends |
 | [The hosted app](design/hosted.md) | The stack strangers sign up to, beside your own; its settings and releases |
+| [Fields](design/fields.md) | A task's own dates and numbers: how they are kept, merged and sorted |
 | [Milestones](design/milestones.md) | Which one is current, what closing does, releases that close one |
 | [Live updates and notifications](design/live-updates.md) | How open tabs and devices hear about a change |
 | [GitHub](design/github.md) | Pull request status, read-only |

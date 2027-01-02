@@ -192,7 +192,7 @@ The store applies the task rules locally. A drop without a reason or successor c
 For a real edit, `updateIssue` keeps the old values of the fields that changed, updates the task and brings Today into line. A title edit should not roll back an unrelated field when it fails.
 
 ```ts
-const prev = Object.fromEntries(keys.map((k) => [k, plain[k as keyof Issue]])) as IssuePatch;
+const prev = Object.fromEntries(keys.map((k) => [k, plain[k as keyof Issue]])) as Partial<Issue>;
 setDb((d) => void Object.assign(d.issues[id], r.next, { updatedAt: now() }));
 touch(cur.projectId);
 syncPlan(id);
@@ -224,7 +224,7 @@ The error toast and the restored title are two views of the same failure. The ro
 
 ### You change your mind
 
-Undo is different. After a successful rename, undoing it sends the old fields through `updateIssue` again. Redo applies the original patch. Both calls disable recording another undo entry for that action.
+Undo is different. After a successful rename, undoing it sends the old values through `updateIssue` again. Redo applies the original patch. Neither records another undo entry.
 
 [history.ts](../../web/src/app/history.ts) keeps separate stacks for completed and undone operations. Before applying an old toast’s action, it checks that the entry still exists. If you have switched projects and the affected row is out of sight, the store can ask before proceeding. A deleted project makes the action unavailable.
 

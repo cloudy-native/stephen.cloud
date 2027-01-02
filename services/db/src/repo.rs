@@ -270,7 +270,7 @@ pub async fn create_issue_with(
                  ), j AS (SELECT CAST(:body AS jsonb) AS b)
                  INSERT INTO issues (id, project_id, key, type, summary, description, status, priority,
                    assignee_id, reporter_id, parent_id, sprint_id, points, track_id, milestone_id, needs_where,
-                   done_when, resolution, superseded_by, labels, rank)
+                   done_when, resolution, superseded_by, labels, fields, rank)
                  SELECT COALESCE(CAST(b->>'id' AS uuid), gen_random_uuid()), n.id, n.key || '-' || n.num,
                    COALESCE(b->>'type', 'task'), b->>'summary', COALESCE(b->>'description', ''),
                    COALESCE(b->>'status', 'ready'), COALESCE(b->>'priority', 'medium'),
@@ -279,6 +279,7 @@ pub async fn create_issue_with(
                    CAST(b->>'trackId' AS uuid), CAST(b->>'milestoneId' AS uuid), b->>'needsWhere',
                    COALESCE(b->'doneWhen', '[]'), COALESCE(b->>'resolution', ''), CAST(b->>'supersededBy' AS uuid),
                    ARRAY(SELECT jsonb_array_elements_text(COALESCE(b->'labels', '[]'))),
+                   merge_fields('{}', COALESCE(b->'fields', '{}')),
                    COALESCE(CAST(b->>'rank' AS float8), extract(epoch FROM now()) * 1000)
                  FROM n, j
                  RETURNING CAST(issue_json(issues) AS text)",
@@ -417,6 +418,7 @@ async fn update_in(tx: &mut dyn Tx, ctx: Ctx, id: Uuid, patch: &Value) -> Result
                    points = CASE WHEN b->'points' IS NOT NULL THEN CAST(b->>'points' AS numeric) ELSE points END,
                    labels = CASE WHEN b->'labels' IS NOT NULL
                      THEN ARRAY(SELECT jsonb_array_elements_text(b->'labels')) ELSE labels END,
+                   fields = CASE WHEN b->'fields' IS NOT NULL THEN merge_fields(fields, b->'fields') ELSE fields END,
                    rank = CASE WHEN b->'rank' IS NOT NULL THEN CAST(b->>'rank' AS float8) ELSE rank END,
                    track_id = CASE WHEN b ? 'trackId' THEN CAST(b->>'trackId' AS uuid) ELSE track_id END,
                    milestone_id = CASE WHEN b ? 'milestoneId' THEN CAST(b->>'milestoneId' AS uuid) ELSE milestone_id END,
@@ -519,7 +521,7 @@ pub async fn restore_issue(db: &Db, ctx: Ctx, id: Uuid, issue: &Value) -> Result
                  INSERT INTO issues (id, project_id, key, type, summary, description, status, priority,
                    assignee_id, reporter_id, parent_id, sprint_id, points, track_id, milestone_id, needs_where,
                    needs_step, needs_choices, answered,
-                   done_when, resolution, superseded_by, labels, rank, created_at, updated_at)
+                   done_when, resolution, superseded_by, labels, fields, rank, created_at, updated_at)
                  SELECT CAST(b->>'id' AS uuid), CAST(b->>'projectId' AS uuid), b->>'key', b->>'type',
                    b->>'summary', COALESCE(b->>'description', ''), b->>'status', b->>'priority',
                    CAST(b->>'assigneeId' AS uuid), CAST(b->>'reporterId' AS uuid), CAST(b->>'parentId' AS uuid),
@@ -527,7 +529,8 @@ pub async fn restore_issue(db: &Db, ctx: Ctx, id: Uuid, issue: &Value) -> Result
                    CAST(b->>'trackId' AS uuid), CAST(b->>'milestoneId' AS uuid), b->>'needsWhere',
                    COALESCE(b->>'needsStep', ''), COALESCE(NULLIF(b->'needsChoices', 'null'), '[]'), NULLIF(b->'answered', 'null'),
                    COALESCE(b->'doneWhen', '[]'), COALESCE(b->>'resolution', ''), CAST(b->>'supersededBy' AS uuid),
-                   ARRAY(SELECT jsonb_array_elements_text(COALESCE(b->'labels', '[]'))), CAST(b->>'rank' AS float8),
+                   ARRAY(SELECT jsonb_array_elements_text(COALESCE(b->'labels', '[]'))),
+                   merge_fields('{}', COALESCE(b->'fields', '{}')), CAST(b->>'rank' AS float8),
                    COALESCE(CAST(b->>'createdAt' AS timestamptz), now()), now()
                  FROM j
                  RETURNING CAST(issue_json(issues) AS text)",

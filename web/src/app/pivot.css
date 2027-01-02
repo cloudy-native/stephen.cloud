@@ -230,6 +230,9 @@ ul.sessions p { font-size: 13px; }
 .panel .linkhead .popover { left: 0; right: auto; }
 .linkhead .iconbtn { display: flex; align-items: center; }
 .addlink { margin-top: 6px; }
+.addfield { justify-self: start; display: flex; align-items: center; gap: 4px; }
+.newfield { padding: 6px 0; }
+.newfield select { width: auto; }
 .addlink > .muted { flex-basis: 100%; }
 .links .keyin { max-width: 140px; }
 .comments li.log { background: var(--hover); border-radius: 6px; padding: 6px; }

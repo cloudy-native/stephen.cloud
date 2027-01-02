@@ -1,4 +1,5 @@
 import { createMemo, For, Show } from "solid-js";
+import { fieldText } from "../data/fields";
 import { readerFields } from "../data/readerFields";
 import type { SharedProject, SharedTask } from "../data/types";
 import { PriorityIcon, TypeIcon } from "./bits";
@@ -38,6 +39,9 @@ export function ReaderFields(props: { data: SharedProject; task: SharedTask }) {
           </For>
         </dd>
       </div>
+      <For each={Object.entries(props.task.fields ?? {})}>
+        {([name, value]) => <div class="field"><dt class="ellipsis" title={name}>{name}</dt><dd>{fieldText(value)}</dd></div>}
+      </For>
       <Show when={fields().created}>
         {(at) => <div class="field"><dt>Created</dt><dd><time datetime={at()}>{new Date(at()).toLocaleString()}</time></dd></div>}
       </Show>

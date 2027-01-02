@@ -1,3 +1,4 @@
+import { mergeFields } from "./fields";
 import type { Block, Build, Issue, Place, IssuePatch, Milestone, Project, ProjectPatch, Ref, Snapshot, Token, User } from "./types";
 import { ACTIVE_STAGES, isOpen, SHELVED_STAGES } from "./types";
 
@@ -12,7 +13,7 @@ const LEGACY: Record<string, Issue["status"]> = { todo: "ready", in_progress: "d
 
 /** Apply a patch to an issue as the server would, or explain why it can't. */
 export function applyIssue(cur: Issue | null, patch: IssuePatch): { next: Partial<Issue> } | { error: string } {
-  const next = { ...(cur ?? {}), ...patch } as Issue;
+  const next = { ...(cur ?? {}), ...patch, ...(patch.fields && { fields: mergeFields(cur?.fields, patch.fields) }) } as Issue;
   next.status = LEGACY[next.status] ?? next.status;
   if (next.status !== "needs_you") Object.assign(next, { needsWhere: null, needsStep: "", needsChoices: [] });
   if (next.status !== "ready") next.answered = null;

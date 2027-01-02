@@ -140,7 +140,7 @@ pub async fn shared_project(db: &Db, link: ShareLink) -> Result<Value> {
                    'summary', t.summary, 'description', t.description, 'status', t.status, 'priority', t.priority,
                    'trackId', t.track_id, 'milestoneId', t.milestone_id, 'doneWhen', (SELECT COALESCE(jsonb_agg(d - 'files' ORDER BY n), '[]')
                      FROM jsonb_array_elements(t.done_when) WITH ORDINALITY x(d, n)),
-                   'resolution', t.resolution, 'labels', to_jsonb(t.labels), 'createdAt', iso(t.created_at), 'updatedAt', iso(t.updated_at),
+                   'resolution', t.resolution, 'labels', to_jsonb(t.labels), 'fields', t.fields, 'createdAt', iso(t.created_at), 'updatedAt', iso(t.updated_at),
                    'blockedBy', COALESCE((SELECT jsonb_agg(o.key ORDER BY o.rank) FROM issue_links l JOIN t o ON o.id = l.from_id
                      WHERE l.to_id = t.id AND l.kind = 'blocks' AND o.status NOT IN ('done', 'dropped')), '[]'),
                    'links', COALESCE((SELECT jsonb_agg(jsonb_build_object('url', r.url, 'title', r.title) ORDER BY r.created_at)
@@ -167,7 +167,7 @@ pub async fn shared_history(db: &Db, link: ShareLink, issue: Uuid) -> Result<Val
                'value', CASE WHEN f->>'field' IN ('status','priority','type') THEN f->'to' END)) AS fields
              FROM jsonb_array_elements(c.fields) f
              WHERE f->>'field' IN ('status','priority','type','title','description','track',
-               'milestone','doneWhen','resolution','labels')
+               'milestone','doneWhen','resolution','labels','fields')
            ) visible
            WHERE c.issue_id = i.id AND c.project_id = i.project_id AND c.kind = 'task'
              AND c.from_project_id IS NULL AND visible.fields IS NOT NULL

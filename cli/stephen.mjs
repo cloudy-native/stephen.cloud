@@ -151,6 +151,8 @@ const heading = (t) => `${t.key}  ${t.summary}`;
 function showTask(t) {
   say(heading(t));
   say([t.status, t.type, `${t.priority} priority`, ...(t.labels ?? [])].join(" · "));
+  const fields = Object.entries(t.fields ?? {});
+  if (fields.length) say(fields.map(([name, v]) => `${name}: ${v}`).join(" · "));
   if (t.url) say(t.url);
   if (t.status === "needs_you") say(`\nNeeds the human${t.needsWhere ? ` (${t.needsWhere})` : ""}: ${t.needsStep ?? ""}`);
   if (t.answered) say(`\nAnswered: ${t.answered.answer}`);

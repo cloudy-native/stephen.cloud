@@ -106,7 +106,7 @@ first, so that traffic without an account never reaches the database and one wor
   digits are an HMAC of the rest, made with a key only the API has (`services/db/src/token_key.rs`,
   [more](hosted.md#agent-tokens)). On your own stack all 64 are random, and a made-up one costs a lookup.
 - **Text has a length cap.** Every text field people or agents write has a CHECK constraint (0020_limits adds the ones that
-  were missing: project, milestone, profile and workspace names, labels, Done-when checks, place paths). A violation
+  were missing: project, milestone, profile and workspace names, labels, Done-when checks, place paths; 0035_fields adds [fields](fields.md)). A violation
   comes back as 400 naming the field.
 - **Plans.** `workspaces.plan` is `own` (no quotas) or `free`. A new workspace takes the column's default, which the ops
   Lambda sets from `STEPHEN_PLAN` on each deploy. On `free`, `enforce_quota` triggers refuse a row past the plan's limit

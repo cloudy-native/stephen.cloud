@@ -1,3 +1,4 @@
+import type { Fields, FieldsPatch } from "./fields";
 import type { PersonaId } from "./personas";
 
 /**
@@ -225,6 +226,8 @@ export interface Issue {
   resolution: string;
   supersededBy: string | null;
   labels: string[];
+  /** Its own dates (YYYY-MM-DD) and numbers, by name. Missing while a new version is being deployed. */
+  fields?: Fields;
   /** Ordering within its track. Lower is higher. */
   rank: number;
   createdAt: string;
@@ -382,9 +385,9 @@ export type IssuePatch = Partial<
     | "labels"
     | "rank"
   >
->;
+> & { fields?: FieldsPatch };
 
-export type NewIssue = IssuePatch & Pick<Issue, "summary"> & { id?: string; projectId: string };
+export type NewIssue = Omit<IssuePatch, "fields"> & Pick<Issue, "summary" | "fields"> & { id?: string; projectId: string };
 
 export interface Handoff extends IssueLinkRef {
   kind: "after" | "next" | "sharedPr";
@@ -459,7 +462,7 @@ export interface ShareLink {
 
 /** What a share link shows: `shared_project` in services/db/src/pivot/shares.rs decides. */
 export interface SharedTask
-  extends Pick<Issue, "id" | "key" | "type" | "summary" | "description" | "status" | "priority" | "trackId" | "milestoneId" | "doneWhen" | "resolution" | "labels" | "createdAt" | "updatedAt"> {
+  extends Pick<Issue, "id" | "key" | "type" | "summary" | "description" | "status" | "priority" | "trackId" | "milestoneId" | "doneWhen" | "resolution" | "labels" | "fields" | "createdAt" | "updatedAt"> {
   /** Keys of the unfinished tasks it waits for. */
   blockedBy: string[];
   links: Pick<Ref, "url" | "title">[];

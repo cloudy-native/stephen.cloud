@@ -156,6 +156,14 @@ pub struct Only<'a> {
     pub priority: Option<&'a str>,
     /// Any of these; empty for all.
     pub statuses: Vec<String>,
+    /// Only tasks with this field, in its order.
+    pub sort: Option<FieldOrder<'a>>,
+}
+
+pub struct FieldOrder<'a> {
+    pub field: &'a str,
+    /// Smallest number or earliest date first.
+    pub ascending: bool,
 }
 
 /// Words in a task's title, description, notes or work log, or its key (an
@@ -167,12 +175,15 @@ pub async fn search(db: &Db, ctx: Ctx, text: &str, only: &Only<'_>, limit: i64) 
             tx.query(
                 "WITH m AS (
                    SELECT i.*, p.name AS project, ms.name AS milestone,
-                     (upper(i.key) = upper(:text)) AS is_key, (i.aliases @> ARRAY[upper(:text)]) AS was_key
+                     (upper(i.key) = upper(:text)) AS is_key, (i.aliases @> ARRAY[upper(:text)]) AS was_key,
+                     (SELECT v FROM jsonb_each(i.fields) f(k, v) WHERE lower(k) = lower(:sort) LIMIT 1) AS sorted
                    FROM issues i JOIN projects p ON p.id = i.project_id LEFT JOIN milestones ms ON ms.id = i.milestone_id
                    WHERE (CAST(:project AS uuid) IS NULL OR i.project_id = CAST(:project AS uuid))
                      AND (CAST(:milestone AS text) IS NULL OR CAST(ms.id AS text) = :milestone OR lower(ms.name) = lower(:milestone))
                      AND (CAST(:label AS text) IS NULL OR EXISTS (SELECT 1 FROM unnest(i.labels) l WHERE lower(l) = lower(:label)))
                      AND (CAST(:priority AS text) IS NULL OR i.priority = :priority)
+                     AND (CAST(:sort AS text) IS NULL
+                       OR EXISTS (SELECT 1 FROM jsonb_object_keys(i.fields) k WHERE lower(k) = lower(:sort)))
                      AND (jsonb_array_length(CAST(:statuses AS jsonb)) = 0
                        OR i.status IN (SELECT jsonb_array_elements_text(CAST(:statuses AS jsonb))))
                      AND (:text = '' OR upper(i.key) = upper(:text) OR i.aliases @> ARRAY[upper(:text)]
@@ -184,8 +195,11 @@ pub async fn search(db: &Db, ctx: Ctx, text: &str, only: &Only<'_>, limit: i64) 
                    SELECT jsonb_agg(x) FROM (
                      SELECT jsonb_build_object('key', m.key, 'type', m.type, 'summary', m.summary,
                        'status', m.status, 'priority', m.priority, 'labels', to_jsonb(m.labels), 'project', m.project, 'milestone', m.milestone)
-                       || CASE WHEN m.aliases = '{}' THEN '{}' ELSE jsonb_build_object('aliases', to_jsonb(m.aliases)) END AS x
-                     FROM m ORDER BY is_key DESC, was_key DESC, m.updated_at DESC
+                       || CASE WHEN m.aliases = '{}' THEN '{}' ELSE jsonb_build_object('aliases', to_jsonb(m.aliases)) END
+                       || CASE WHEN m.fields = '{}' THEN '{}' ELSE jsonb_build_object('fields', m.fields) END AS x
+                     FROM m ORDER BY CASE WHEN CAST(:ascending AS boolean) THEN m.sorted END,
+                       CASE WHEN NOT CAST(:ascending AS boolean) THEN m.sorted END DESC NULLS LAST,
+                       is_key DESC, was_key DESC, m.updated_at DESC
                      LIMIT CAST(:limit AS integer)) n), '[]')) AS text)",
                 &[
                     ("text", p(text.trim())),
@@ -194,6 +208,11 @@ pub async fn search(db: &Db, ctx: Ctx, text: &str, only: &Only<'_>, limit: i64) 
                     ("label", only.label.map(|l| l.trim().to_owned())),
                     ("priority", only.priority.map(str::to_owned)),
                     ("statuses", p(json!(only.statuses))),
+                    ("sort", only.sort.as_ref().map(|s| s.field.trim().to_owned())),
+                    (
+                        "ascending",
+                        p(only.sort.as_ref().is_some_and(|s| s.ascending)),
+                    ),
                     ("limit", p(limit.clamp(1, 50))),
                 ],
             )
